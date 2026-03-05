@@ -1,0 +1,44 @@
+# Build outputs
+[Bb]in/
+[Oo]bj/
+*.dll
+*.pdb
+*.exe
+*.cache
+
+# Visual Studio / VS Code
+.vs/
+.vscode/
+*.user
+*.suo
+*.swp
+*.swo
+*~
+
+# JetBrains Rider
+.idea/
+
+# BepInEx generated configs (user-specific, live in game folder)
+*.cfg
+!app.config
+
+# NuGet
+packages/
+*.nupkg
+*.snupkg
+project.lock.json
+artifacts/
+
+# Temp / logs
+*.tmp
+*.temp
+*.log
+*.bak
+
+# OS
+Thumbs.db
+[Dd]esktop.ini
+.DS_Store
+
+# Claude Code session data
+.claude/

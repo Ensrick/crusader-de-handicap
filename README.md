@@ -1,0 +1,72 @@
+# Crusader DE Handicap
+
+Crusader DE Handicap is a difficulty mod for Stronghold Crusader: Definitive Edition that adds two optional economic handicap systems for the local human player. AI lords are never affected. It uses **BepInEx 5** alongside the **Stronghold Crusader DE Script Extender (SHCDE-SE)** as its API.
+
+Both systems are **disabled by default** — opt in by editing the config files.
+
+## Systems
+
+### Production Cost Scaling
+
+Each additional production building of the same type costs progressively more than the last.
+
+**Formula:** `totalCost = baseCost × N ^ Exponent`
+
+Where N is the number of that building type you already own. The scaled cost is enforced natively by the game and shown correctly in the build panel. Costs scale back down when you demolish buildings.
+
+| N (buildings owned) | exp = 1.0 (linear) | exp = 1.5 | exp = 2.0 (quadratic) |
+|---------------------|--------------------|-----------|-----------------------|
+| 1st placement       | base               | base      | base                  |
+| 2nd placement       | 2× base            | 2.8× base | 4× base               |
+| 3rd placement       | 3× base            | 5.2× base | 9× base               |
+| 4th placement       | 4× base            | 8× base   | 16× base              |
+
+Tracked building types: farms, food workshops, raw resource buildings, equipment workshops.
+
+Configure via `CrusaderDEHandicap_Settings.cfg` (global and per-group exponents) and `CrusaderDEHandicap_ProductionCosts.toml` (per-building overrides).
+
+### Army Upkeep
+
+Charges the player a flat gold cost per unit per month. Each unit type has individually configurable:
+
+- **Upkeep cost** — gold drained per billing tick
+- **Grace period** — months before billing begins after recruitment
+- **Billing interval** — charge every N months after the grace period ends
+
+Configure via `CrusaderDEHandicap_Upkeep.toml`.
+
+## Requirements
+
+- [BepInEx 5](https://docs.bepinex.dev/) — mod loader
+- [SHCDE Script Extender (SHCDE-SE)](https://gitlab.com/rawra-stronghold-crusader/shcde-script-extender) — required API
+
+Both are installed by drag-and-drop into the game directory.
+
+## Installation
+
+1. Install **BepInEx 5** and **SHCDE-SE**.
+2. Download `Crusader DE Handicap.zip`.
+3. Extract and drag the `BepInEx` folder into your game directory, merging with the existing one.
+4. Launch the game — config files generate automatically in `BepInEx/config/CrusaderDEHandicap/`.
+5. Edit the config files to enable and tune each system.
+
+## Configuration
+
+All config files are in `BepInEx/config/CrusaderDEHandicap/` and are generated on first launch.
+
+| File | Purpose |
+|------|---------|
+| `CrusaderDEHandicap_Settings.cfg` | Master switches, global/group exponents, debug logging |
+| `CrusaderDEHandicap_ProductionCosts.toml` | Per-building exponent overrides |
+| `CrusaderDEHandicap_Upkeep.toml` | Per-unit upkeep cost, grace period, billing interval |
+
+Config files are never overwritten — safe to edit freely.
+
+## Authors and Acknowledgments
+
+- **Ensrick** — Creator of this mod.
+- **Rawra** — Created the Stronghold Crusader DE Script Extender API used by this mod.
+
+## License
+
+This project is licensed under the **MIT License**. See [LICENSE](LICENSE) for details.

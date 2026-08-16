@@ -79,6 +79,7 @@
     <Compile Include="Config\HandicapConfig.cs" />
     <Compile Include="Config\ProductionCostConfig.cs" />
     <Compile Include="Config\UpkeepConfig.cs" />
+    <Compile Include="Systems\ConfigRefreshSystem.cs" />
     <Compile Include="Systems\ProductionCostSystem.cs" />
     <Compile Include="Systems\ArmyUpkeepSystem.cs" />
   </ItemGroup>

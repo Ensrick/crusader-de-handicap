@@ -25,6 +25,16 @@ Tracked building types: farms, food workshops, raw resource buildings, equipment
 
 Configure via `CrusaderDEHandicap_Settings.cfg` (global and per-group exponents) and `CrusaderDEHandicap_ProductionCosts.toml` (per-building overrides).
 
+**Per-building `Exponent` values** (TOML has no `null`, so `-1` is the "leave it alone" marker):
+
+| Value | Meaning |
+|-------|---------|
+| `-1`  | Inherit the group/global exponent from `Settings.cfg` *(default — no per-building override)* |
+| `0`   | Flat: this building never scales (always its base cost) |
+| `> 0` | Pin this building to that exponent (`1` = linear, `2` = quadratic) |
+
+Each building also shows a `# Game base cost:` comment pulled from live game data, refreshed every time a map loads.
+
 ### Army Upkeep
 
 Charges the player a flat gold cost per unit per month. Each unit type has individually configurable:
@@ -32,6 +42,8 @@ Charges the player a flat gold cost per unit per month. Each unit type has indiv
 - **Upkeep cost** — gold drained per billing tick
 - **Grace period** — months before billing begins after recruitment
 - **Billing interval** — charge every N months after the grace period ends
+
+`UpkeepPerMonth = 0` means "no fee" (the default). Each unit shows a `# Recruit cost: … gold` comment pulled from live game data — a handy reference for tuning upkeep — refreshed every time a map loads.
 
 Configure via `CrusaderDEHandicap_Upkeep.toml`.
 
@@ -60,7 +72,7 @@ All config files are in `BepInEx/config/CrusaderDEHandicap/` and are generated o
 | `CrusaderDEHandicap_ProductionCosts.toml` | Per-building exponent overrides |
 | `CrusaderDEHandicap_Upkeep.toml` | Per-unit upkeep cost, grace period, billing interval |
 
-Config files are never overwritten — safe to edit freely.
+Your settings are always preserved. The two `.toml` files are re-written on each map load to refresh the live `# Game base cost:` / `# Recruit cost:` comment lines, so edits to those comment lines won't stick — but your `Exponent` / `UpkeepPerMonth` values are kept. The `.cfg` is managed by BepInEx as usual.
 
 ## Authors and Acknowledgments
 

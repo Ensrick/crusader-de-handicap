@@ -44,7 +44,7 @@ namespace CrusaderDEHandicap
             Logger = base.Logger;
             Logger.LogInfo("CrusaderDEHandicap loading...");
 
-            SHCDESE.API.LowLevel.CrusaderLibrary.Instance.LibraryLoaded += _ => OnLibraryLoaded();
+            SHCDESE.API.LowLevel.CrusaderLibrary.Instance.LibraryLoaded += (handle, memory) => OnLibraryLoaded();
         }
 
         private void OnLibraryLoaded()
@@ -65,6 +65,10 @@ namespace CrusaderDEHandicap
                 }
 
                 HandicapConfig.Initialize();
+                // ConfigRefreshSystem must init BEFORE ProductionCostSystem so its OnStartMap
+                // handler runs first and reads building costs at their true base value
+                // (before ProductionCostSystem applies scaled costs).
+                ConfigRefreshSystem.Initialize();
                 ProductionCostSystem.Initialize();
                 ArmyUpkeepSystem.Initialize();
 

@@ -42,8 +42,18 @@ namespace CrusaderDEHandicap.Systems
 
         internal static void Initialize()
         {
-            MapLoaderR3EventHooks.OnStartMap.Observable.Subscribe(_ => OnStartMap());
-            MapLoaderR3EventHooks.OnUnloadMap.Observable.Subscribe(_ => OnUnloadMap());
+            // OnStartMap/OnUnloadMap are each raised TWICE per map transition (Phase.Pre and
+            // Phase.Post). Without a phase filter, OnStartMap would run twice: the first pass
+            // scales the costs, the second pass would re-read those SCALED costs as if they were
+            // base and scale again (compound). Filter to a single phase:
+            //   OnStartMap  -> Post: the map, local player, and any loaded-save buildings exist.
+            //   OnUnloadMap -> Pre:  restore base costs while the session is still valid.
+            MapLoaderR3EventHooks.OnStartMap.Observable
+                .Where(a => a.Phase == EventHookPhase.Post)
+                .Subscribe(_ => OnStartMap());
+            MapLoaderR3EventHooks.OnUnloadMap.Observable
+                .Where(a => a.Phase == EventHookPhase.Pre)
+                .Subscribe(_ => OnUnloadMap());
             BuildingR3EventHooks.OnBuildingSpawn.Observable.Subscribe(OnBuildingSpawn);
             BuildingR3EventHooks.OnBuildingBulldoze.Observable.Subscribe(OnBuildingBulldoze);
             BuildingR3EventHooks.OnBuildingDelete.Observable.Subscribe(OnBuildingDelete);

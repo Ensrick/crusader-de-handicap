@@ -47,8 +47,16 @@ namespace CrusaderDEHandicap.Systems
 
         internal static void Initialize()
         {
-            MapLoaderR3EventHooks.OnStartMap.Observable.Subscribe(_ => OnStartMap());
-            MapLoaderR3EventHooks.OnUnloadMap.Observable.Subscribe(_ => OnUnloadMap());
+            // OnStartMap/OnUnloadMap are each raised TWICE per map transition (Phase.Pre and
+            // Phase.Post). Filter to a single phase so registration/cleanup runs exactly once:
+            //   OnStartMap  -> Post: units from a loaded save exist and the local player is set.
+            //   OnUnloadMap -> Pre:  clear state while the session is still valid.
+            MapLoaderR3EventHooks.OnStartMap.Observable
+                .Where(a => a.Phase == EventHookPhase.Post)
+                .Subscribe(_ => OnStartMap());
+            MapLoaderR3EventHooks.OnUnloadMap.Observable
+                .Where(a => a.Phase == EventHookPhase.Pre)
+                .Subscribe(_ => OnUnloadMap());
 
             UnitR3EventHooks.OnUnitCreate.Observable.Subscribe(OnUnitCreate);
 
@@ -106,6 +114,7 @@ namespace CrusaderDEHandicap.Systems
                 int registered = 0;
                 foreach (int unitId in Plugin.UnitApi.GetAllAliveUnits())
                 {
+                    if (unitId <= 0) continue; // GetAllAliveUnits can surface the reserved slot 0; GetOwner(0) logs an error
                     if (Plugin.UnitApi.GetOwner(unitId) != localId) continue;
                     eChimps type = Plugin.UnitApi.GetType(unitId);
                     if (!UpkeepUnits.IsUpkeepUnit(type)) continue;
@@ -142,6 +151,7 @@ namespace CrusaderDEHandicap.Systems
                 if (!UpkeepUnits.IsUpkeepUnit(type)) { if (dbg) Plugin.Logger.LogInfo($"[AUS-DBG]   Skip: {type} is not an upkeep unit"); return; }
 
                 int unitId  = (int)args.ReturnValue;
+                if (unitId <= 0) { if (dbg) Plugin.Logger.LogInfo("[AUS-DBG]   Skip: invalid unitId (ReturnValue <= 0)"); return; }
                 int owner   = Plugin.UnitApi.GetOwner(unitId);
                 int localId = Plugin.PlayerApi.GetLocalPlayerId();
 
@@ -183,6 +193,7 @@ namespace CrusaderDEHandicap.Systems
 
                 foreach (int unitId in allUnits)
                 {
+                    if (unitId <= 0) continue; // GetAllAliveUnits can surface the reserved slot 0; GetOwner(0) logs an error
                     int owner = Plugin.UnitApi.GetOwner(unitId);
                     if (owner != localId) continue;
 

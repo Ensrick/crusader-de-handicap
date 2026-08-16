@@ -1,3 +1,11 @@
+1.2.0 - Rebuilt for game patch 2.8.0.1 / SHCDE-SE 1.41.0 (2026-08-16):
+
+       - **Rebuilt against SHCDE-SE 1.41.0 for the 11 Aug game patch (2.8.0.1)**; declares `SupportedGameVersions: 2.8.0.1`. Builds from the SE 1.34.0 era predate the patch and the 1.41.0 binary surface. **Requires Script Extender 1.41.0.**
+       - **Inherits SE 1.41.0's one-based entity id convention** (the `ToIdList` breaking change). No code changes were needed: the mod never compensated for the old zero-based results - building queries only count matches, and unit ids are passed straight back to SE APIs. The `unitId <= 0` guards stay as harmless belt-and-suspenders.
+       - **Fix: plugin version attribute now matches `info.json`.** The BepInEx load banner said "Crusader DE Handicap 1.0" while `info.json` said 1.1.0; both now single-truth from this release.
+       - Audited for the 2.8.0.1 session-start crash class that hit Crusader DE Tweaker 2.6.0 (assembly-immediate global writes): this mod writes no game globals - not affected.
+       - No functional changes.
+
 1.1.0 - Live config comments (2026-06-06):
 
        - **Config files now show live game data as comments.** Each entry in `CrusaderDEHandicap_ProductionCosts.toml` displays the building's current base cost (`# Game base cost: …`), and each entry in `CrusaderDEHandicap_Upkeep.toml` shows the unit's current recruit price (`# Recruit cost: … gold`). These comment lines are refreshed from live game data every time a map loads, so they always reflect the real numbers (including any changes made by CrusaderDETweaker or a game patch). Your own values are always preserved — the file is only rewritten when its content actually changed.

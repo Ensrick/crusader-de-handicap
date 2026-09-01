@@ -1,3 +1,8 @@
+1.2.1 - Rebuilt for SHCDE-SE 1.44.0 / game hotfix build 24816905 (2026-09-01):
+
+       - **Rebuilt against SHCDE-SE 1.44.0** (the 24 Aug game hotfix kept the version string 2.8.0.1; SE 1.42-1.44 added a native crash handler and fixed the page-straddling memory-protection bug that crashed sibling mod Crusader DE Tweaker). **Requires Script Extender 1.44.0 or newer.**
+       - No functional changes.
+
 1.2.0 - Rebuilt for game patch 2.8.0.1 / SHCDE-SE 1.41.0 (2026-08-16):
 
        - **Rebuilt against SHCDE-SE 1.41.0 for the 11 Aug game patch (2.8.0.1)**; declares `SupportedGameVersions: 2.8.0.1`. Builds from the SE 1.34.0 era predate the patch and the 1.41.0 binary surface. **Requires Script Extender 1.41.0.**

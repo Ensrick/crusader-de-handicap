@@ -23,7 +23,7 @@ using CrusaderDEHandicap.Systems;
 
 namespace CrusaderDEHandicap
 {
-    [BepInPlugin("CrusaderDEHandicap", "Crusader DE Handicap", "1.2.0")]
+    [BepInPlugin("CrusaderDEHandicap", "Crusader DE Handicap", "1.2.1")]
     [BepInDependency(SHCDESE.BepInEx.Bootstrap.Plugin.PLUGIN_GUID, BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency("CrusaderDETweaker", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin

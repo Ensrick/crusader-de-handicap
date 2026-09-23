@@ -3,10 +3,12 @@
     "Author": "ensrick",
     "Name": "Crusader DE Handicap",
 	"Description": "Per-player handicap system for Stronghold Crusader Definitive Edition — adjustable production costs and army upkeep",
-    "Version": "1.2.1",
+    "Version": "1.2.2",
     "SupportedGameVersions": [
-        "2.8.0.1"
+        "2.8.0.2",
+        "2.8.2"
     ],
+    "Dependencies": [ { "GUID": "000shcdese", "MinimumVersion": "2.8.0" } ],
     "Website": "https://github.com/ensrick/crusader-de-tweaker",
 	"Manifest": 1
 }

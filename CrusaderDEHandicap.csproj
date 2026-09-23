@@ -48,8 +48,17 @@
       <HintPath>..\..\..\..\..\Program Files (x86)\Steam\steamapps\common\Stronghold Crusader Definitive Edition\BepInEx\plugins\000shcdese\SHCDESE.dll</HintPath>
       <Private>False</Private>
     </Reference>
-    <Reference Include="Zhuqiaomon">
-      <HintPath>..\..\..\..\..\Program Files (x86)\Steam\steamapps\common\Stronghold Crusader Definitive Edition\BepInEx\plugins\000shcdese\Zhuqiaomon.dll</HintPath>
+    <!-- SHCDE-SE 2.0+ replaced Zhuqiaomon with RedBird. -->
+    <Reference Include="RedBird.X64">
+      <HintPath>..\..\..\..\..\Program Files (x86)\Steam\steamapps\common\Stronghold Crusader Definitive Edition\BepInEx\plugins\000shcdese\RedBird.X64.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="RedBird.Core">
+      <HintPath>..\..\..\..\..\Program Files (x86)\Steam\steamapps\common\Stronghold Crusader Definitive Edition\BepInEx\plugins\000shcdese\RedBird.Core.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="RedBird.Abstractions">
+      <HintPath>..\..\..\..\..\Program Files (x86)\Steam\steamapps\common\Stronghold Crusader Definitive Edition\BepInEx\plugins\000shcdese\RedBird.Abstractions.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Memory">

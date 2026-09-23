@@ -70,7 +70,7 @@ namespace CrusaderDEHandicap.Systems
 
         // --- Month change detection via SHCDE-SE reactive API ---
 
-        private static void OnMonthReactiveChanged(short month)
+        private static void OnMonthReactiveChanged(uint month)
         {
             if (!HandicapConfig.UpkeepEnabled) return;
 
@@ -89,10 +89,10 @@ namespace CrusaderDEHandicap.Systems
         /// <summary>Absolute month counter = year * 12 + month. Avoids year-rollover issues.</summary>
         private static uint GetAbsoluteMonth()
         {
-            int year  = GameTimeManagerAPI.Instance.GetCurrentYear();
-            int month = GameTimeManagerAPI.Instance.GetCurrentMonth();
+            uint year  = GameTimeManagerAPI.Instance.GetCurrentYear();
+            uint month = GameTimeManagerAPI.Instance.GetCurrentMonth();
             if (year == 0 && month == 0) return 0;
-            return (uint)(year * 12 + month);
+            return year * 12 + month;
         }
 
         // --- Event handlers ---

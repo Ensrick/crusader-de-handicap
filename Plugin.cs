@@ -23,8 +23,8 @@ using CrusaderDEHandicap.Systems;
 
 namespace CrusaderDEHandicap
 {
-    [BepInPlugin("CrusaderDEHandicap", "Crusader DE Handicap", "1.2.1")]
-    [BepInDependency(SHCDESE.BepInEx.Bootstrap.Plugin.PLUGIN_GUID, BepInDependency.DependencyFlags.HardDependency)]
+    [BepInPlugin("CrusaderDEHandicap", "Crusader DE Handicap", "1.2.2")]
+    [BepInDependency(SHCDESE.BepInEx.Bootstrap.Plugin.PLUGIN_GUID, "2.8.0")] // SE 2.0 is ABI-breaking; built against 2.8.0
     [BepInDependency("CrusaderDETweaker", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
@@ -44,7 +44,7 @@ namespace CrusaderDEHandicap
             Logger = base.Logger;
             Logger.LogInfo("CrusaderDEHandicap loading...");
 
-            SHCDESE.API.LowLevel.CrusaderLibrary.Instance.LibraryLoaded += (handle, memory) => OnLibraryLoaded();
+            SHCDESE.API.LowLevel.CrusaderLibrary.Instance.LibraryLoaded += _ => OnLibraryLoaded();
         }
 
         private void OnLibraryLoaded()

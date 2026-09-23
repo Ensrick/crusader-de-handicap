@@ -1,6 +1,10 @@
 # scripts/package_release.ps1
 #
-# PURPOSE: Stage the latest plugin + config files and pack them into the release zip.
+# PURPOSE: Pack the deployed plugin into the release zip.
+#
+# The zip contains ONLY the plugin folder (whitelisted files). Config files are deliberately NOT
+# shipped: the plugin generates any missing config on first launch, and a config inside the zip
+# would overwrite every user's own settings when they extract an update over their install.
 #
 # USAGE:
 #   .\scripts\package_release.ps1
@@ -8,8 +12,9 @@
 #   .\scripts\package_release.ps1 -StagingPath "E:\Mods\Stronghold\Crusader DE Handicap"
 #
 # PARAMETERS:
-#   -GamePath     Override Steam game install path
-#   -StagingPath  Override staging/release folder path
+#   -GamePath     Override Steam game install path (the plugin is read from its plugins folder)
+#   -StagingPath  Override release folder path (the zip is written there; an older zip is renamed
+#                 to .bak.v<old version>, never deleted)
 #
 
 param(
@@ -17,64 +22,68 @@ param(
     [string]$StagingPath = "D:\Game Mods\Stronghold\Crusader DE Handicap"
 )
 
-$gamePlugin = Join-Path $GamePath    "BepInEx\plugins\CrusaderDEHandicap"
-$gameConfig = Join-Path $GamePath    "BepInEx\config\CrusaderDEHandicap"
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 
-$stagingBepInEx = Join-Path $StagingPath "BepInEx"
-$stagingPlugin  = Join-Path $StagingPath "BepInEx\plugins\CrusaderDEHandicap"
-$stagingConfig  = Join-Path $StagingPath "BepInEx\config\CrusaderDEHandicap"
-$zipPath        = Join-Path $StagingPath "Crusader DE Handicap.zip"
+$gamePlugin = Join-Path $GamePath "BepInEx\plugins\CrusaderDEHandicap"
+$zipPath    = Join-Path $StagingPath "Crusader DE Handicap.zip"
+$repoInfo   = Join-Path $PSScriptRoot "..\info.json"
+
+# Plugin-relative files that ship. Anything else in the plugin folder (pdb, xml docs, backups) is left out.
+$whitelist = @(
+    'CrusaderDEHandicap.dll',
+    'CrusaderDEHandicap.dll.config',
+    'info.json',
+    'Tomlyn.dll',
+    'Override\Assets\GUI\Sprites\CrusaderDEHandicap.png'
+)
 
 Write-Host "=== CrusaderDEHandicap Package Release ===" -ForegroundColor Cyan
-Write-Host ""
 
 # --- Validate sources ---
-if (-not (Test-Path $gamePlugin)) {
-    Write-Host "Plugin folder not found: $gamePlugin" -ForegroundColor Red
-    exit 1
+foreach ($rel in $whitelist) {
+    $p = Join-Path $gamePlugin $rel
+    if (-not (Test-Path -LiteralPath $p)) { Write-Host "Missing plugin file: $p" -ForegroundColor Red; exit 1 }
 }
-if (-not (Test-Path $gameConfig)) {
-    Write-Host "Config folder not found: $gameConfig" -ForegroundColor Red
-    exit 1
+$version = (Get-Content -LiteralPath $repoInfo -Raw | ConvertFrom-Json).Version
+$deployedVersion = (Get-Content -LiteralPath (Join-Path $gamePlugin 'info.json') -Raw | ConvertFrom-Json).Version
+$dllVersion = (Get-Item -LiteralPath (Join-Path $gamePlugin 'CrusaderDEHandicap.dll')).VersionInfo.FileVersion
+if ($deployedVersion -ne $version) {
+    Write-Host "Deployed info.json is $deployedVersion but the repo says $version - build/deploy first." -ForegroundColor Red; exit 1
 }
+Write-Host "  Version $version (repo = deployed info.json; DLL FileVersion $dllVersion)" -ForegroundColor Gray
 
-# --- Copy plugin folder ---
-Write-Host "Copying plugin..." -ForegroundColor White
-if (Test-Path $stagingPlugin) {
-    Remove-Item $stagingPlugin -Recurse -Force
-}
-Copy-Item $gamePlugin $stagingPlugin -Recurse -Force
-Write-Host "  plugins\CrusaderDEHandicap\" -ForegroundColor Green
-
-# --- Copy config folder (excluding Backups subfolder) ---
-Write-Host "Copying config..." -ForegroundColor White
-if (Test-Path $stagingConfig) {
-    Remove-Item $stagingConfig -Recurse -Force
-}
-Copy-Item $gameConfig $stagingConfig -Recurse -Force
-
-# Remove Backups folder if it got copied (user-specific, not for distribution)
-$stagingBackups = Join-Path $stagingConfig "Backups"
-if (Test-Path $stagingBackups) {
-    Remove-Item $stagingBackups -Recurse -Force
-    Write-Host "  (excluded Backups subfolder)" -ForegroundColor Gray
-}
-Write-Host "  config\CrusaderDEHandicap\" -ForegroundColor Green
-
-# --- Pack BepInEx folder into zip ---
-Write-Host ""
-Write-Host "Packing zip..." -ForegroundColor White
-
-if (Test-Path $zipPath) {
-    Remove-Item $zipPath -Force
+# --- Move an older zip aside (never delete) ---
+if (-not (Test-Path -LiteralPath $StagingPath)) { New-Item -ItemType Directory -Path $StagingPath | Out-Null }
+if (Test-Path -LiteralPath $zipPath) {
+    $oldVersion = 'unknown'
+    try {
+        $z = [IO.Compression.ZipFile]::OpenRead($zipPath)
+        $e = $z.Entries | Where-Object { $_.FullName -eq 'BepInEx/plugins/CrusaderDEHandicap/info.json' } | Select-Object -First 1
+        if ($e) { $r = New-Object IO.StreamReader($e.Open()); $oldVersion = ($r.ReadToEnd() | ConvertFrom-Json).Version; $r.Dispose() }
+        $z.Dispose()
+    } catch { }
+    $bak = "$zipPath.bak.v$oldVersion"
+    if (Test-Path -LiteralPath $bak) { $bak = "$bak.$(Get-Date -Format yyyyMMdd-HHmmss)" }
+    Move-Item -LiteralPath $zipPath -Destination $bak
+    Write-Host "  (previous zip moved aside: $bak)" -ForegroundColor Gray
 }
 
-# Compress-Archive needs the contents to sit under BepInEx\ in the zip.
-# We compress the BepInEx folder itself so the zip root contains BepInEx\.
-Compress-Archive -Path $stagingBepInEx -DestinationPath $zipPath -CompressionLevel Optimal
+# --- Pack (forward-slash entry names; zip root = BepInEx/) ---
+$zip = [IO.Compression.ZipFile]::Open($zipPath, 'Create')
+try {
+    foreach ($rel in $whitelist) {
+        $entry = 'BepInEx/plugins/CrusaderDEHandicap/' + ($rel -replace '\\', '/')
+        [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path $gamePlugin $rel), $entry, 'Optimal') | Out-Null
+    }
+} finally { $zip.Dispose() }
 
-$zipSize = [math]::Round((Get-Item $zipPath).Length / 1KB, 1)
-Write-Host "  $zipPath ($zipSize KB)" -ForegroundColor Green
-
-Write-Host ""
-Write-Host "Done. Users can extract '$([System.IO.Path]::GetFileName($zipPath))' directly into their game folder." -ForegroundColor Cyan
+# --- Verify ---
+$z = [IO.Compression.ZipFile]::OpenRead($zipPath)
+$names = @($z.Entries | ForEach-Object FullName); $z.Dispose()
+if ($names.Count -ne $whitelist.Count -or @($names | Where-Object { $_ -like 'BepInEx/config/*' }).Count) {
+    Write-Host "Zip verification failed: $($names -join ', ')" -ForegroundColor Red; exit 1
+}
+$zipSize = [math]::Round((Get-Item -LiteralPath $zipPath).Length / 1KB, 1)
+Write-Host "  $zipPath ($zipSize KB, $($names.Count) files, no config)" -ForegroundColor Green
+Write-Host "Done. Users extract '$([IO.Path]::GetFileName($zipPath))' into their game folder; their configs are untouched." -ForegroundColor Cyan

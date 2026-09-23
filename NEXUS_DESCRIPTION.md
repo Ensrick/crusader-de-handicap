@@ -1,0 +1,24 @@
+[b]Crusader DE Handicap[/b] adds two optional difficulty systems for the local human player. AI lords are never affected.
+
+[b]Production Cost Scaling[/b] — each additional building of the same production type costs more than the last. The formula is [i]baseCost × N^Exponent[/i], where N is how many of that building you already own. The scaled cost is enforced by the game and shown correctly in the build panel. Costs scale back down if you demolish buildings. The exponent is fully configurable per building type, per group, or globally. Disabled by default — opt in by setting [i]GlobalExponent[/i] in the settings file.
+
+[b]Army Upkeep[/b] — charges the player a flat gold cost per unit per month. Each unit type has its own upkeep amount, grace period (months before billing begins), and billing interval (every N months). Disabled by default — opt in by enabling [i]ArmyUpkeepEnabled[/i] in the settings file.
+
+All settings are in [i]BepInEx/config/CrusaderDEHandicap/[/i] and generate automatically on first launch.
+
+[size=4][b]Requirements[/b][/size]
+
+[list]
+[*][url=https://www.nexusmods.com/strongholdcrusaderdefinitiveedition/mods/36]BepInEx 5 Bootstrapper[/url] — mod loader
+[*][url=https://www.nexusmods.com/strongholdcrusaderdefinitiveedition/mods/35]SHCDE Script Extender (SHCDE-SE)[/url] [b]2.8.0 or newer[/b] — required API. Handicap 1.2.2 and later do not load on Script Extender 1.x.
+[/list]
+
+[size=4][b]Installation[/b][/size]
+
+[list=1]
+[*]Install BepInEx 5 and SHCDE Script Extender first.
+[*]Download [b]Crusader DE Handicap.zip[/b].
+[*]Extract the zip and drag the [b]BepInEx[/b] folder into your game directory, merging with the existing one. The zip contains no config files, so updating never overwrites your settings.
+[*]Launch the game. Config files will generate automatically in [i]BepInEx/config/CrusaderDEHandicap/[/i].
+[*]Edit the config files to enable and tune each system to your liking.
+[/list]

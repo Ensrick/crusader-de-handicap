@@ -66,6 +66,19 @@ namespace CrusaderDEHandicap.Tests
         }
 
         [Fact]
+        public void SameVerdictNextMission_ReportsAgain()
+        {
+            // A restart or the next campaign mission raises no OnUnloadMap; the Reset at
+            // OnStartMap Pre alone must make it a new mission with its own log line.
+            var gate = new MissionGate();
+            Assert.True(gate.Observe(false));
+            gate.Reset();                       // OnStartMap Pre of the restarted mission
+            Assert.True(gate.Observe(false));   // reported again
+            Assert.False(gate.Observe(false));  // its Post phase: not reported twice
+            Assert.True(gate.WritesAllowed);
+        }
+
+        [Fact]
         public void SinglePlayerThenMultiplayerMission_IsDecidedPerMission()
         {
             var gate = new MissionGate();

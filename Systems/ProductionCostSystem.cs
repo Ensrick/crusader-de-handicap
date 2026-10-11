@@ -14,8 +14,11 @@
 //   5. OnStartMap (Pre): if an earlier mission's changes were not restored (step 4 did not run
 //      or failed), put them back before anything reads the table (RestoreLeftovers).
 //
-// MULTIPLAYER (MultiplayerGuard): in a multiplayer mission nothing is cached and nothing is
-//   written; every write path checks MultiplayerGuard.WritesAllowed first.
+// MULTIPLAYER (MultiplayerGuard): in a multiplayer mission nothing is cached and no scaled cost
+//   is written; every scaling path checks MultiplayerGuard.WritesAllowed first. The two restore
+//   paths do not check it, by design: OnUnloadMap writes only what _baseCosts holds (empty in a
+//   multiplayer mission), and RestoreLeftovers at OnStartMap Pre puts back only cells this mod
+//   left changed by an earlier single-player mission (toward base, so never a new difference).
 //
 // AI AGENT NOTES:
 // - SetWoodCost / SetStoneCost / etc. write to BOTH the native cost array (game enforcement)

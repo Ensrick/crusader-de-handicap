@@ -6,7 +6,12 @@
 //   for the local player; production scaling: the shared building cost table). In multiplayer
 //   every peer must run the same simulation, so a change made on one peer desyncs the game.
 //   Until host-authoritative multiplayer support exists, the mod is inactive in multiplayer:
-//   no gold changes, no cost-table writes, no upkeep billing, for any player, on any peer.
+//   no upkeep billing, no gold changes and no cost scaling, for any player, on any peer.
+//   The one cost-table write that can still happen in a multiplayer mission is at its
+//   OnStartMap Pre: ProductionCostSystem.RestoreLeftovers puts back values this mod itself left
+//   changed by an earlier single-player mission whose unload restore did not run (for example
+//   after a restart, which raises no OnUnloadMap). It moves cells back toward base, so it only
+//   removes a difference between peers, never adds one.
 //
 // HOW (one decision per mission):
 //   Decided at OnStartMap Pre (the first event of a new game or of a multiplayer save load,
@@ -33,14 +38,20 @@
 //   Stale multiplayer state left by an unusual exit from a multiplayer game can only make a
 //   following single-player mission count as multiplayer (inactive), never the reverse.
 //
-// LOGGING: one line per mission with the decision and the three source values.
+// LOGGING: one line per mission start with the decision and the three source values, and one
+//   line when OnUnloadMap clears a decided mission (evidence for the save-load ordering below).
 //
 // AI AGENT NOTES:
 // - Initialize BEFORE the systems (Plugin.cs) so the decision exists before their handlers.
-// - Every simulation write in this mod must check WritesAllowed immediately before writing.
+// - Every gold change and every scaled-cost write must check WritesAllowed immediately before
+//   writing. The only exceptions are ProductionCostSystem's two restore paths (see WHY above).
 // - Undecided (no mission start seen since the last OnUnloadMap) blocks writes too.
-// - OnLoadSave Post comes after the unloads that a save load raises (BepInEx log: OnLoadSave
-//   Pre, then c_game_unload_map, then OnLoadSave Post), so OnUnloadMap does not wipe it.
+// - Save-load ordering: SE raises OnLoadSave Pre, calls the game's DLL_LoadSaveGame, then raises
+//   OnLoadSave Post (BulkMapLoaderDetours.cs:178-185). That the game's unload of the previous
+//   map (OnUnloadMap) happens inside DLL_LoadSaveGame, so before Post and not after it, is
+//   [unverified]: no log of a single-player save load has been read yet. If it were wrong, the
+//   decision made at Post would be cleared and the mission would stay Undecided (fail closed,
+//   mod inactive). The "Map unload" log line shows the real order; FWP-P3-H3 depends on it.
 // - WritesAllowed is O(1) and allocation-free; it runs on the simulation thread.
 //
 using System;
@@ -57,9 +68,6 @@ namespace CrusaderDEHandicap.Systems
     internal static class MultiplayerGuard
     {
         private static readonly MissionGate _gate = new MissionGate();
-
-        // Verdict already logged since the last OnUnloadMap: 0 none, 1 single-player, 2 multiplayer.
-        private static int _loggedVerdict;
 
         /// <summary>
         /// True only in a decided single-player mission. Check it immediately before any
@@ -101,15 +109,22 @@ namespace CrusaderDEHandicap.Systems
 
         private static void OnUnloadMap()
         {
+            // Read before the reset: the line shows which mission's decision this unload ends.
+            // Once per map unload, only when a mission was decided.
+            if (_gate.IsDecided)
+                Plugin.Logger.LogInfo(
+                    $"[Multiplayer] Map unload: decision for the ended mission cleared (was {(_gate.IsMultiplayer ? "multiplayer" : "single-player")}).");
             _gate.Reset();
-            _loggedVerdict = 0;
         }
 
         private static void OnStartMap(MapStartEventArgs args)
         {
             // Pre is the first event of a mission start: forget the previous mission. Post adds
             // the same evidence again (covers a start whose Pre was not seen); it can only turn
-            // single-player into multiplayer, never the reverse.
+            // single-player into multiplayer, never the reverse. A start handler raises no
+            // OnUnloadMap for the map it replaces (SE suppresses it while the start runs,
+            // BulkMapLoaderDetours.cs:248-250, 281-287, 318-323), so this Reset is what makes a
+            // restart or the next campaign mission a new mission with its own log line.
             if (args.Phase == EventHookPhase.Pre) _gate.Reset();
             Decide(args.bMultiplayerSave != 0);
         }
@@ -138,15 +153,14 @@ namespace CrusaderDEHandicap.Systems
                 Plugin.Logger.LogWarning($"[Multiplayer] Could not read the game roster ({ex.GetType().Name}: {ex.Message}); treating the mission as multiplayer.");
             }
 
-            _gate.Observe(MissionGate.DecideMultiplayer(seMultiplayer, multiplayerSave, networkPlayers));
-
-            int verdict = _gate.IsMultiplayer ? 2 : 1;
-            if (verdict == _loggedVerdict) return;
-            _loggedVerdict = verdict;
+            // Observe returns true only when the state changed since the last Reset (the first
+            // decision of the mission, or single-player turned multiplayer): log exactly then.
+            if (!_gate.Observe(MissionGate.DecideMultiplayer(seMultiplayer, multiplayerSave, networkPlayers)))
+                return;
 
             string sources = $"network players={(networkPlayers < 0 ? "unknown" : networkPlayers.ToString())}, " +
                              $"SE multiplayer flag={seMultiplayer}, multiplayer save={multiplayerSave}";
-            if (verdict == 2)
+            if (_gate.IsMultiplayer)
                 Plugin.Logger.LogInfo(
                     $"[Multiplayer] Multiplayer mission ({sources}): Crusader DE Handicap is inactive. " +
                     "No gold, building cost or upkeep changes this mission.");

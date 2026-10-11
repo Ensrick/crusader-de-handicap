@@ -17,8 +17,12 @@
 // AI AGENT NOTES:
 // - Reset() is called at every mission start (OnStartMap Pre, single-player OnLoadSave Post)
 //   and at OnUnloadMap Pre.
-// - The state is read from the simulation thread (building/unit events) and written on the
-//   Unity main thread at mission start, hence volatile.
+// - Threads: Reset() and the mission-start Observe() run from the map lifecycle events (mission
+//   start, save load, unload). The state is also read, and MultiplayerGuard.WritesAllowed can
+//   call Observe(true), from building and unit events, which can come from the game's
+//   simulation thread. That write can only move the state to Multi, so a race with a lifecycle
+//   Reset/Observe ends either in Multi (inactive) or in the new mission's own decision, never
+//   in a wrong Single. Hence volatile and no lock.
 // - No allocation anywhere: these members are called from per-event handlers.
 //
 namespace CrusaderDEHandicap.Core

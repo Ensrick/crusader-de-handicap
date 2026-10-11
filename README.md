@@ -55,7 +55,7 @@ Crusader DE Handicap is a single-player mod. **In a multiplayer game it does not
 [Multiplayer] Multiplayer mission (network players=2, SE multiplayer flag=..., multiplayer save=...): Crusader DE Handicap is inactive. No gold, building cost or upkeep changes this mission.
 ```
 
-A single-player mission logs `[Multiplayer] Single-player mission (...): handicap systems active.` instead.
+A single-player mission logs `[Multiplayer] Single-player mission (...): handicap systems active.` instead. A restarted mission and the next campaign mission get their own line. When a mission's map unloads, the mod logs `[Multiplayer] Map unload: decision for the ended mission cleared (was single-player).` (or `was multiplayer`).
 
 Because it changes nothing in multiplayer, the mod is marked client-side (`"NetworkMode": 0` in `info.json`), so players with and without it can join the same lobby.
 

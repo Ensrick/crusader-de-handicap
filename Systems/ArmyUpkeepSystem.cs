@@ -20,6 +20,8 @@
 // - UpkeepPeriodMonths is per-unit: 1 = every month, 3 = every 3 months after grace ends.
 // - Month detection uses GameTimeManagerAPI.CurrentMonthReactive (NOT Update() polling),
 //   because Plugin.Update() was found to never fire in this game engine setup.
+// - Multiplayer (MultiplayerGuard): no registration and no billing in a multiplayer mission.
+//   Every handler checks MultiplayerGuard.WritesAllowed before doing any work.
 //
 using System;
 using System.Collections.Generic;
@@ -73,6 +75,7 @@ namespace CrusaderDEHandicap.Systems
         private static void OnMonthReactiveChanged(uint month)
         {
             if (!HandicapConfig.UpkeepEnabled) return;
+            if (!MultiplayerGuard.WritesAllowed) return; // multiplayer (or no mission): never bill
 
             uint abs = GetAbsoluteMonth();
             if (abs == 0) return; // no map loaded yet
@@ -103,6 +106,7 @@ namespace CrusaderDEHandicap.Systems
             _lastAbsMonth = 0;
 
             if (!HandicapConfig.UpkeepEnabled) return;
+            if (!MultiplayerGuard.WritesAllowed) return; // multiplayer: register nothing
 
             try
             {
@@ -144,6 +148,7 @@ namespace CrusaderDEHandicap.Systems
 
             if (args.Phase != EventHookPhase.Post) { if (dbg) Plugin.Logger.LogInfo("[AUS-DBG]   Skip: not Post phase"); return; }
             if (!HandicapConfig.UpkeepEnabled) { if (dbg) Plugin.Logger.LogInfo("[AUS-DBG]   Skip: upkeep disabled"); return; }
+            if (!MultiplayerGuard.WritesAllowed) { if (dbg) Plugin.Logger.LogInfo("[AUS-DBG]   Skip: multiplayer or no mission"); return; }
 
             try
             {
@@ -246,7 +251,7 @@ namespace CrusaderDEHandicap.Systems
                     unitsBilled++;
                 }
 
-                if (totalDrain > 0)
+                if (totalDrain > 0 && MultiplayerGuard.WritesAllowed) // checked right before the gold write
                 {
                     Plugin.PlayerApi.AddPlayerGold(localId, -totalDrain);
                     Plugin.Logger.LogInfo($"[ArmyUpkeepSystem] absMonth={currentMonth}: drained {totalDrain} gold ({unitsBilled} units).");

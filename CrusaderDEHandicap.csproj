@@ -96,6 +96,12 @@
       <HintPath>$(GameManagedDir)\UnityEngine.CoreModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
+    <!-- Game assembly: compile-time only, for the roster type SE's GameNetworkAPI.GetPlayers() returns
+         (Systems\MultiplayerGuard.cs). Never copied into the build output. -->
+    <Reference Include="Assembly-CSharp">
+      <HintPath>$(GameManagedDir)\Assembly-CSharp.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
   </ItemGroup>
   <!-- 'dotnet build' (the .NET SDK's MSBuild) lacks the NuGet asset resolver that non-SDK projects
        use for PackageReference (ResolveNuGetPackages stays unset), so reference the restored package
@@ -109,11 +115,14 @@
   <ItemGroup>
     <Compile Include="Plugin.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="Core\MissionGate.cs" />
+    <Compile Include="Core\CostRestore.cs" />
     <Compile Include="Data\ProductionStructures.cs" />
     <Compile Include="Data\UpkeepUnits.cs" />
     <Compile Include="Config\HandicapConfig.cs" />
     <Compile Include="Config\ProductionCostConfig.cs" />
     <Compile Include="Config\UpkeepConfig.cs" />
+    <Compile Include="Systems\MultiplayerGuard.cs" />
     <Compile Include="Systems\ConfigRefreshSystem.cs" />
     <Compile Include="Systems\ProductionCostSystem.cs" />
     <Compile Include="Systems\ArmyUpkeepSystem.cs" />

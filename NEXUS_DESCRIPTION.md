@@ -4,6 +4,8 @@
 
 [b]Army Upkeep[/b] — charges the player a flat gold cost per unit per month. Each unit type has its own upkeep amount, grace period (months before billing begins), and billing interval (every N months). Disabled by default — opt in by enabling [i]ArmyUpkeepEnabled[/i] in the settings file.
 
+[b]Multiplayer[/b]: the mod does nothing in multiplayer games. No upkeep, no gold changes and no building cost changes for any player, whatever the settings say. It is marked client-side, so players with and without it can still play together. Costs it changed in a single-player mission are put back before the next mission starts.
+
 All settings are in [i]BepInEx/config/CrusaderDEHandicap/[/i] and generate automatically on first launch.
 
 [size=4][b]Requirements[/b][/size]

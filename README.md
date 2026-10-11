@@ -47,6 +47,18 @@ Charges the player a flat gold cost per unit per month. Each unit type has indiv
 
 Configure via `CrusaderDEHandicap_Upkeep.toml`.
 
+## Multiplayer
+
+Crusader DE Handicap is a single-player mod. **In a multiplayer game it does nothing**: no upkeep is billed, no gold is taken and no building cost changes, for any player, whatever the config files say. It decides this once at the start of each mission, the same way on the host and on every client, including when a multiplayer save is loaded, and writes one line to `BepInEx/LogOutput.log`:
+
+```
+[Multiplayer] Multiplayer mission (network players=2, SE multiplayer flag=..., multiplayer save=...): Crusader DE Handicap is inactive. No gold, building cost or upkeep changes this mission.
+```
+
+A single-player mission logs `[Multiplayer] Single-player mission (...): handicap systems active.` instead.
+
+Because it changes nothing in multiplayer, the mod is marked client-side (`"NetworkMode": 0` in `info.json`): players with and without it, or with different versions, can join the same lobby. Building costs it changed in a single-player mission are put back before the next mission starts, so they never carry over into a multiplayer game.
+
 ## Requirements
 
 - [BepInEx 5](https://docs.bepinex.dev/) — mod loader

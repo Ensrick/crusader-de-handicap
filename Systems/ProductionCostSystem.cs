@@ -11,6 +11,11 @@
 //   3. OnBuildingBulldoze / OnBuildingDelete (Pre): read type/owner before deletion;
 //      M = count - 1 (after removal); call SetXCost to scale cost back down.
 //   4. OnUnloadMap: restore all modified costs to their cached base values.
+//   5. OnStartMap (Pre): if an earlier mission's changes were not restored (step 4 did not run
+//      or failed), put them back before anything reads the table (RestoreLeftovers).
+//
+// MULTIPLAYER (MultiplayerGuard): in a multiplayer mission nothing is cached and nothing is
+//   written; every write path checks MultiplayerGuard.WritesAllowed first.
 //
 // AI AGENT NOTES:
 // - SetWoodCost / SetStoneCost / etc. write to BOTH the native cost array (game enforcement)
@@ -30,6 +35,7 @@ using SHCDESE.EventAPI.Buildings;
 using SHCDESE.Interop;
 using SHCDESE.Interop.Enums;
 using CrusaderDEHandicap.Config;
+using CrusaderDEHandicap.Core;
 using CrusaderDEHandicap.Data;
 
 namespace CrusaderDEHandicap.Systems
@@ -40,14 +46,24 @@ namespace CrusaderDEHandicap.Systems
         private static readonly Dictionary<eStructs, (int Wood, int Stone, int Iron, int Pitch, int Gold)> _baseCosts
             = new Dictionary<eStructs, (int, int, int, int, int)>();
 
+        // Last values this mod wrote per building type in the current mission. Cleared once they
+        // are restored; anything still here at the next mission start is put back then.
+        private static readonly Dictionary<eStructs, (int Wood, int Stone, int Iron, int Pitch, int Gold)> _written
+            = new Dictionary<eStructs, (int, int, int, int, int)>();
+
         internal static void Initialize()
         {
             // OnStartMap/OnUnloadMap are each raised TWICE per map transition (Phase.Pre and
             // Phase.Post). Without a phase filter, OnStartMap would run twice: the first pass
             // scales the costs, the second pass would re-read those SCALED costs as if they were
             // base and scale again (compound). Filter to a single phase:
+            //   OnStartMap  -> Pre:  put back anything an earlier mission left (RestoreLeftovers),
+            //                        before ConfigRefreshSystem and step 1 read the table at Post.
             //   OnStartMap  -> Post: the map, local player, and any loaded-save buildings exist.
             //   OnUnloadMap -> Pre:  restore base costs while the session is still valid.
+            MapLoaderR3EventHooks.OnStartMap.Observable
+                .Where(a => a.Phase == EventHookPhase.Pre)
+                .Subscribe(_ => RestoreLeftovers());
             MapLoaderR3EventHooks.OnStartMap.Observable
                 .Where(a => a.Phase == EventHookPhase.Post)
                 .Subscribe(_ => OnStartMap());
@@ -65,9 +81,11 @@ namespace CrusaderDEHandicap.Systems
 
         private static void OnStartMap()
         {
+            RestoreLeftovers(); // no-op when the Pre-phase pass already ran
             _baseCosts.Clear();
 
             if (!ProductionCostConfig.Enabled) return;
+            if (!MultiplayerGuard.WritesAllowed) return; // multiplayer: cache nothing, write nothing
 
             try
             {
@@ -105,18 +123,71 @@ namespace CrusaderDEHandicap.Systems
 
         private static void OnUnloadMap()
         {
-            // Restore costs to base so a subsequent game session starts clean.
-            foreach (var kvp in _baseCosts)
+            // Restore costs to base so a subsequent game session starts clean. In a multiplayer
+            // mission _baseCosts is empty (nothing was cached), so this writes nothing.
+            try
             {
-                eStructs type = kvp.Key;
-                var (wood, stone, iron, pitch, gold) = kvp.Value;
-                Plugin.BuildingApi.SetWoodCost(type,     wood);
-                Plugin.BuildingApi.SetStoneCost(type,    stone);
-                Plugin.BuildingApi.SetIronIngotCost(type, iron);
-                Plugin.BuildingApi.SetRawPitchCost(type, pitch);
-                Plugin.BuildingApi.SetGoldCost(type,     gold);
+                foreach (var kvp in _baseCosts)
+                {
+                    eStructs type = kvp.Key;
+                    var (wood, stone, iron, pitch, gold) = kvp.Value;
+                    Plugin.BuildingApi.SetWoodCost(type,     wood);
+                    Plugin.BuildingApi.SetStoneCost(type,    stone);
+                    Plugin.BuildingApi.SetIronIngotCost(type, iron);
+                    Plugin.BuildingApi.SetRawPitchCost(type, pitch);
+                    Plugin.BuildingApi.SetGoldCost(type,     gold);
+                }
+                _written.Clear();
+                _baseCosts.Clear();
             }
-            _baseCosts.Clear();
+            catch (Exception ex)
+            {
+                // Keep _baseCosts and _written: RestoreLeftovers puts them back at the next mission start.
+                Plugin.Logger.LogError($"[ProductionCostSystem] OnUnloadMap restore error: {ex.Message}. Retrying at the next mission start.");
+            }
+        }
+
+        /// <summary>
+        /// Puts back cost cells an earlier mission changed and did not restore, so nothing this
+        /// mod wrote in a single-player mission survives into the next mission (multiplayer
+        /// included). Writes only cells this mod changed (see CostRestore). Runs at OnStartMap
+        /// Pre, before anything reads the table; a no-op in the normal case.
+        /// </summary>
+        private static void RestoreLeftovers()
+        {
+            if (_written.Count == 0)
+            {
+                _baseCosts.Clear();
+                return;
+            }
+
+            int restored = 0;
+            try
+            {
+                foreach (var kvp in _written)
+                {
+                    eStructs type = kvp.Key;
+                    if (!_baseCosts.TryGetValue(type, out var b)) continue;
+                    var w = kvp.Value;
+                    int v;
+                    if (CostRestore.TryGetRestoreValue(b.Wood,  w.Wood,  Plugin.BuildingApi.GetWoodCost(type),      out v)) { Plugin.BuildingApi.SetWoodCost(type, v);      restored++; }
+                    if (CostRestore.TryGetRestoreValue(b.Stone, w.Stone, Plugin.BuildingApi.GetStoneCost(type),     out v)) { Plugin.BuildingApi.SetStoneCost(type, v);     restored++; }
+                    if (CostRestore.TryGetRestoreValue(b.Iron,  w.Iron,  Plugin.BuildingApi.GetIronIngotCost(type), out v)) { Plugin.BuildingApi.SetIronIngotCost(type, v); restored++; }
+                    if (CostRestore.TryGetRestoreValue(b.Pitch, w.Pitch, Plugin.BuildingApi.GetRawPitchCost(type),  out v)) { Plugin.BuildingApi.SetRawPitchCost(type, v);  restored++; }
+                    if (CostRestore.TryGetRestoreValue(b.Gold,  w.Gold,  Plugin.BuildingApi.GetGoldCost(type),      out v)) { Plugin.BuildingApi.SetGoldCost(type, v);      restored++; }
+                }
+                if (restored > 0)
+                    Plugin.Logger.LogInfo($"[ProductionCostSystem] Mission start: put back {restored} building cost values left changed by the previous mission.");
+            }
+            catch (Exception ex)
+            {
+                Plugin.Logger.LogError($"[ProductionCostSystem] RestoreLeftovers error: {ex.Message}");
+            }
+            finally
+            {
+                _written.Clear();
+                _baseCosts.Clear();
+            }
         }
 
         // --- Building events ---
@@ -135,6 +206,7 @@ namespace CrusaderDEHandicap.Systems
                 if (dbg) Plugin.Logger.LogInfo("[PCS-DBG] OnBuildingSpawn — feature disabled");
                 return;
             }
+            if (!MultiplayerGuard.WritesAllowed) return; // multiplayer (or no mission): no work at all
 
             try
             {
@@ -162,6 +234,7 @@ namespace CrusaderDEHandicap.Systems
         {
             if (args.Phase != EventHookPhase.Pre) return;
             if (!ProductionCostConfig.Enabled) return;
+            if (!MultiplayerGuard.WritesAllowed) return;
             HandleBuildingRemoval(args.BuildingId);
         }
 
@@ -169,6 +242,7 @@ namespace CrusaderDEHandicap.Systems
         {
             if (args.Phase != EventHookPhase.Pre) return;
             if (!ProductionCostConfig.Enabled) return;
+            if (!MultiplayerGuard.WritesAllowed) return;
             HandleBuildingRemoval(args.BuildingId);
         }
 
@@ -205,6 +279,7 @@ namespace CrusaderDEHandicap.Systems
         /// </summary>
         private static void UpdateCostForNextPlacement(eStructs type, int M, bool dbg = false)
         {
+            if (!MultiplayerGuard.WritesAllowed) return; // checked right before every table write
             if (!_baseCosts.TryGetValue(type, out var b)) return;
 
             double exp  = ProductionCostConfig.GetExponent(type);
@@ -219,6 +294,8 @@ namespace CrusaderDEHandicap.Systems
             if (dbg) Plugin.Logger.LogInfo(
                 $"[PCS-DBG]   {type} exp={exp:F2} N={nextN}: wood={wood} stone={stone} iron={iron} pitch={pitch} gold={gold}");
 
+            // Recorded before writing, so a write that fails halfway is still put back later.
+            _written[type] = (wood, stone, iron, pitch, gold);
             Plugin.BuildingApi.SetWoodCost(type,      wood);
             Plugin.BuildingApi.SetStoneCost(type,     stone);
             Plugin.BuildingApi.SetIronIngotCost(type, iron);

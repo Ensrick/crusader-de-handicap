@@ -11,6 +11,10 @@
 // - Hard dependency on SHCDE-SE, soft dependency on CrusaderDETweaker (load order only)
 // - All API access goes through static properties on this class
 // - Systems subscribe to SE events inside their own Initialize() calls
+// - Multiplayer: the mod changes nothing in a multiplayer game (Systems/MultiplayerGuard.cs).
+//   info.json declares NetworkMode 0 (client-side) for that reason; switch to 1 only together
+//   with real multiplayer support.
+// - Version: PluginInfo.Version and info.json "Version" must always agree.
 //
 using System;
 using System.IO;
@@ -23,7 +27,14 @@ using CrusaderDEHandicap.Systems;
 
 namespace CrusaderDEHandicap
 {
-    [BepInPlugin("CrusaderDEHandicap", "Crusader DE Handicap", "1.2.2")]
+    internal static class PluginInfo
+    {
+        internal const string Guid    = "CrusaderDEHandicap";
+        internal const string Name    = "Crusader DE Handicap";
+        internal const string Version = "1.3.0"; // must match info.json "Version"
+    }
+
+    [BepInPlugin(PluginInfo.Guid, PluginInfo.Name, PluginInfo.Version)]
     [BepInDependency(SHCDESE.BepInEx.Bootstrap.Plugin.PLUGIN_GUID, "2.8.0")] // SE 2.0 is ABI-breaking; built against 2.8.0
     [BepInDependency("CrusaderDETweaker", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
@@ -65,6 +76,9 @@ namespace CrusaderDEHandicap
                 }
 
                 HandicapConfig.Initialize();
+                // MultiplayerGuard first: it decides single-player vs multiplayer at OnStartMap
+                // Pre, before any system handler can write.
+                MultiplayerGuard.Initialize();
                 // ConfigRefreshSystem must init BEFORE ProductionCostSystem so its OnStartMap
                 // handler runs first and reads building costs at their true base value
                 // (before ProductionCostSystem applies scaled costs).

@@ -1,3 +1,12 @@
+1.3.0 - Inactive in multiplayer games (2026-10-11, #4):
+
+       - **Fix: the mod no longer changes anything in a multiplayer game.** Army upkeep and production cost scaling changed gold and the building cost table on one player's machine only, which desyncs a multiplayer game. In multiplayer the mod now bills no upkeep, takes no gold and changes no building cost, for any player, whatever the config files say.
+       - **Decided once per mission, the same way on every machine.** At the start of each mission (and after a single-player save load) the mod checks the game's player list (any real network player), the Script Extender's multiplayer-save flag and its multiplayer-game flag; any one of them means multiplayer. This holds on the host, on every client and when a multiplayer save is loaded. If the player list cannot be read, the mission counts as multiplayer. Every gold or cost change also re-checks the decision right before it is made.
+       - **One log line per mission** in `BepInEx/LogOutput.log`: `[Multiplayer] Multiplayer mission (...): Crusader DE Handicap is inactive. ...` or `[Multiplayer] Single-player mission (...): handicap systems active.`
+       - **Building costs changed in one mission are put back before the next one starts**, as a fallback for when the normal restore at map unload did not run, so they never carry over into a following (multiplayer) game.
+       - `info.json` now declares `"NetworkMode": 0` (client-side): since the mod changes nothing in multiplayer, players with and without it, or with different versions, can join the same lobby.
+       - Unit tests for the multiplayer decision and the cost restore rule (`tests/CrusaderDEHandicap.Tests`, `dotnet test`).
+
 Unreleased - Build and release tooling (2026-10-11, #2):
 
        - **No change to the plugin itself** (no new version).

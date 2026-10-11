@@ -40,11 +40,14 @@ namespace CrusaderDEHandicap.Systems
             MapLoaderR3EventHooks.OnStartMap.Observable
                 .Where(a => a.Phase == EventHookPhase.Post)
                 .Subscribe(_ => OnStartMap());
+            MapLoaderR3EventHooks.OnLoadSave.Observable
+                .Subscribe(a => Plugin.Logger.LogInfo($"[FWP-PROBE] OnLoadSave {a.Phase} (editorMap={a.LoadingEditorMap})"));
             Plugin.Logger.LogInfo("[ConfigRefreshSystem] Initialized.");
         }
 
         private static void OnStartMap()
         {
+            Plugin.Logger.LogInfo("[FWP-PROBE] OnStartMap Post handler entered");
             try
             {
                 // Snapshot live base costs BEFORE any other system mutates them.

@@ -14,14 +14,32 @@
     <Deterministic>true</Deterministic>
     <RuntimeIdentifier>win</RuntimeIdentifier>
   </PropertyGroup>
-  <!-- Plugin GUID: "CrusaderDEHandicap"
-       Folder:      BepInEx/plugins/CrusaderDEHandicap/
-       DLL:         BepInEx/plugins/CrusaderDEHandicap/CrusaderDEHandicap.dll -->
+  <!-- ============================================================================================
+       GAME REFERENCES, BUILD OUTPUT AND INSTALL
+
+       GameDir is the Stronghold Crusader: Definitive Edition install. The build only READS the
+       game's BepInEx, Script Extender (000shcdese) and Unity assemblies from it. The default is the
+       standard Steam location; override without editing this file:
+
+         msbuild CrusaderDEHandicap.csproj -restore /p:Configuration=Release /p:GameDir="D:\SteamLibrary\steamapps\common\Stronghold Crusader Definitive Edition"
+
+       or set a GameDir environment variable.
+
+       The build writes to bin\$(Configuration)\ inside this repository and never into the game.
+       Installing a build is a separate, explicit step (scripts\install.ps1 -Install).
+
+       Plugin GUID: "CrusaderDEHandicap"; installed folder: BepInEx/plugins/CrusaderDEHandicap/
+       ============================================================================================ -->
+  <PropertyGroup>
+    <GameDir Condition=" '$(GameDir)' == '' ">C:\Program Files (x86)\Steam\steamapps\common\Stronghold Crusader Definitive Edition</GameDir>
+    <ShcdeseDir Condition=" '$(ShcdeseDir)' == '' ">$(GameDir)\BepInEx\plugins\000shcdese</ShcdeseDir>
+    <GameManagedDir>$(GameDir)\Stronghold Crusader Definitive Edition_Data\Managed</GameManagedDir>
+  </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
     <DebugSymbols>true</DebugSymbols>
     <DebugType>full</DebugType>
     <Optimize>false</Optimize>
-    <OutputPath>..\..\..\..\..\Program Files %28x86%29\Steam\steamapps\common\Stronghold Crusader Definitive Edition\BepInEx\plugins\CrusaderDEHandicap\</OutputPath>
+    <OutputPath>bin\Debug\</OutputPath>
     <DefineConstants>DEBUG;TRACE</DefineConstants>
     <ErrorReport>prompt</ErrorReport>
     <WarningLevel>4</WarningLevel>
@@ -30,53 +48,51 @@
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
     <DebugType>pdbonly</DebugType>
     <Optimize>true</Optimize>
-    <OutputPath>..\..\..\..\..\Program Files %28x86%29\Steam\steamapps\common\Stronghold Crusader Definitive Edition\BepInEx\plugins\CrusaderDEHandicap\</OutputPath>
+    <OutputPath>bin\Release\</OutputPath>
     <DefineConstants>TRACE</DefineConstants>
     <ErrorReport>prompt</ErrorReport>
     <WarningLevel>4</WarningLevel>
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="BepInEx">
-      <HintPath>..\..\..\..\..\Program Files (x86)\Steam\steamapps\common\Stronghold Crusader Definitive Edition\BepInEx\core\BepInEx.dll</HintPath>
+      <HintPath>$(GameDir)\BepInEx\core\BepInEx.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="R3">
-      <HintPath>..\..\..\..\..\Program Files (x86)\Steam\steamapps\common\Stronghold Crusader Definitive Edition\BepInEx\plugins\000shcdese\R3.dll</HintPath>
+      <HintPath>$(ShcdeseDir)\R3.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="SHCDESE">
-      <HintPath>..\..\..\..\..\Program Files (x86)\Steam\steamapps\common\Stronghold Crusader Definitive Edition\BepInEx\plugins\000shcdese\SHCDESE.dll</HintPath>
+      <HintPath>$(ShcdeseDir)\SHCDESE.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <!-- SHCDE-SE 2.0+ replaced Zhuqiaomon with RedBird. -->
     <Reference Include="RedBird.X64">
-      <HintPath>..\..\..\..\..\Program Files (x86)\Steam\steamapps\common\Stronghold Crusader Definitive Edition\BepInEx\plugins\000shcdese\RedBird.X64.dll</HintPath>
+      <HintPath>$(ShcdeseDir)\RedBird.X64.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="RedBird.Core">
-      <HintPath>..\..\..\..\..\Program Files (x86)\Steam\steamapps\common\Stronghold Crusader Definitive Edition\BepInEx\plugins\000shcdese\RedBird.Core.dll</HintPath>
+      <HintPath>$(ShcdeseDir)\RedBird.Core.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="RedBird.Abstractions">
-      <HintPath>..\..\..\..\..\Program Files (x86)\Steam\steamapps\common\Stronghold Crusader Definitive Edition\BepInEx\plugins\000shcdese\RedBird.Abstractions.dll</HintPath>
+      <HintPath>$(ShcdeseDir)\RedBird.Abstractions.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Memory">
-      <HintPath>..\..\..\..\..\Program Files (x86)\Steam\steamapps\common\Stronghold Crusader Definitive Edition\BepInEx\plugins\000shcdese\System.Memory.dll</HintPath>
+      <HintPath>$(ShcdeseDir)\System.Memory.dll</HintPath>
       <Private>False</Private>
     </Reference>
-    <Reference Include="Tomlyn">
-      <HintPath>C:\Users\danjo\.nuget\packages\tomlyn\0.19.0\lib\netstandard2.0\Tomlyn.dll</HintPath>
-      <Private>True</Private>
-    </Reference>
+    <!-- Tomlyn via NuGet so a clean clone restores it (same version the plugin has always shipped). -->
+    <PackageReference Include="Tomlyn" Version="0.19.0" />
     <Reference Include="System" />
     <Reference Include="System.Core" />
     <Reference Include="UnityEngine">
-      <HintPath>..\..\..\..\..\Program Files (x86)\Steam\steamapps\common\Stronghold Crusader Definitive Edition\Stronghold Crusader Definitive Edition_Data\Managed\UnityEngine.dll</HintPath>
+      <HintPath>$(GameManagedDir)\UnityEngine.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.CoreModule">
-      <HintPath>..\..\..\..\..\Program Files (x86)\Steam\steamapps\common\Stronghold Crusader Definitive Edition\Stronghold Crusader Definitive Edition_Data\Managed\UnityEngine.CoreModule.dll</HintPath>
+      <HintPath>$(GameManagedDir)\UnityEngine.CoreModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
   </ItemGroup>
@@ -94,18 +110,28 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="app.config" />
+    <!-- Mod icon shown by the Script Extender; part of the shipped plugin folder. -->
+    <None Include="Override\Assets\GUI\Sprites\CrusaderDEHandicap.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
-  <Target Name="CopyInfoJson" AfterTargets="Build">
-    <Copy SourceFiles="$(MSBuildProjectDirectory)\info.json" DestinationFolder="$(OutputPath)" ContinueOnError="true" />
+  <!-- Guard: the output folder must never be inside the game install (F-10). -->
+  <Target Name="RefuseOutputInsideGame" BeforeTargets="PrepareForBuild">
+    <PropertyGroup>
+      <_HandicapOutFull>$([System.IO.Path]::GetFullPath($([System.IO.Path]::Combine('$(MSBuildProjectDirectory)', '$(OutputPath)'))).ToUpperInvariant())</_HandicapOutFull>
+      <_HandicapGameFull>$([System.IO.Path]::GetFullPath('$(GameDir)').TrimEnd('\').ToUpperInvariant())\</_HandicapGameFull>
+    </PropertyGroup>
+    <Error Condition="$(_HandicapOutFull.StartsWith('$(_HandicapGameFull)'))" Text="OutputPath '$(OutputPath)' is inside the game folder. Build into the repository and install with scripts\install.ps1 -Install." />
   </Target>
-  <Target Name="CleanupUnnecessaryDlls" AfterTargets="Build">
+  <!-- SHCDE-SE ships these at runtime: keep them out of the plugin output (filtered, never deleted). -->
+  <Target Name="ExcludeSeProvidedAssemblies" AfterTargets="ResolveAssemblyReferences">
     <ItemGroup>
-      <FilesToDelete Include="$(OutputPath)System.Buffers.dll" />
-      <FilesToDelete Include="$(OutputPath)System.Memory.dll" />
-      <FilesToDelete Include="$(OutputPath)System.Numerics.Vectors.dll" />
-      <FilesToDelete Include="$(OutputPath)System.Runtime.CompilerServices.Unsafe.dll" />
+      <ReferenceCopyLocalPaths Remove="@(ReferenceCopyLocalPaths)" Condition="'%(Filename)' == 'System.Buffers' Or '%(Filename)' == 'System.Memory' Or '%(Filename)' == 'System.Numerics.Vectors' Or '%(Filename)' == 'System.Runtime.CompilerServices.Unsafe'" />
     </ItemGroup>
-    <Delete Files="@(FilesToDelete)" ContinueOnError="true" />
+  </Target>
+  <!-- info.json is read by the Script Extender from the plugin folder; ship it with the build output. -->
+  <Target Name="CopyInfoJson" AfterTargets="Build">
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\info.json" DestinationFolder="$(OutDir)" />
   </Target>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

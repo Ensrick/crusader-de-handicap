@@ -1,3 +1,12 @@
+Unreleased - Build and release tooling (2026-10-11, #2):
+
+       - **No change to the plugin itself** (no new version).
+       - The build now writes to `bin\<Configuration>\` inside the repository and never into the game folder; a guard fails the build if the output path points into the game. Tomlyn 0.19.0 now comes from NuGet (PackageReference) instead of a machine-specific path, and the game and Script Extender references resolve through a `GameDir` property (default: the standard Steam location; override with `/p:GameDir=...`).
+       - `scripts/release.ps1` now only builds and packages. It no longer launches or kills the game and no longer deletes, backs up or restores live config files. The release zip is packed from the build output instead of the game folder.
+       - New `scripts/install.ps1` copies a build into the game's plugin folder. It refuses without `-Install` and while the game is running, copies only the shipped plugin files, never touches `BepInEx/config`, and backs up every file it replaces.
+       - `reset_configs.ps1` and `restore_configs.ps1` retired (moved to `scripts/retired/`); `backup_configs.ps1` now writes its backups outside the game folder.
+       - The mod icon (`Override/Assets/GUI/Sprites/CrusaderDEHandicap.png`) is now in the repository and copied into the build output.
+
 1.2.2 - Ported to SHCDE-SE 2.8.0 (2026-09-22):
 
        - **Rebuilt for SHCDE-SE 2.8.0. Requires Script Extender 2.8.0 or newer; 1.2.1 does not load on SE 2.x.** SE 2.0 replaced its Zhuqiaomon library with RedBird and changed the `LibraryLoaded` callback; SE 2.x also made the in-game month/year `uint` (`CurrentMonthReactive`, `GetCurrentYear`/`GetCurrentMonth`), which the army-upkeep month tick now uses.

@@ -42,3 +42,7 @@ Thumbs.db
 
 # Claude Code session data
 .claude/
+
+# Local install backups and config backups written by scripts/ (never committed)
+.install-backups/
+.config-backups/

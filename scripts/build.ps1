@@ -1,13 +1,19 @@
 # scripts/build.ps1
 #
-# PURPOSE: Build the CrusaderDEHandicap BepInEx plugin using MSBuild.
+# PURPOSE: Build the CrusaderDEHandicap BepInEx plugin (restore + build).
 #
 # USAGE:
-#   .\scripts\build.ps1                    # Standard release build
+#   .\scripts\build.ps1                         # Release build
 #   .\scripts\build.ps1 -Configuration Debug
+#   .\scripts\build.ps1 -GameDir "D:\SteamLibrary\steamapps\common\Stronghold Crusader Definitive Edition"
 #
 # OUTPUT:
-#   DLL built directly to: {GamePath}\BepInEx\plugins\CrusaderDEHandicap\CrusaderDEHandicap.dll
+#   <repo>\bin\<Configuration>\  (the build never writes into the game folder; install with install.ps1)
+#
+# PARAMETERS:
+#   -Configuration  Release (default) or Debug
+#   -GameDir        Game install the references are read from (default: the csproj default, the
+#                   standard Steam location)
 #
 # EXIT CODES:
 #   0 = Build succeeded
@@ -16,69 +22,43 @@
 
 param(
     [string]$Configuration = "Release",
-    [string]$GamePath = "C:\Program Files (x86)\Steam\steamapps\common\Stronghold Crusader Definitive Edition"
+    [string]$GameDir = ""
 )
 
 $ErrorActionPreference = "Stop"
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$project  = Join-Path $repoRoot 'CrusaderDEHandicap.csproj'
+$outDir   = Join-Path $repoRoot "bin\$Configuration"
 
-Write-Host "=== Building CrusaderDEHandicap ===" -ForegroundColor Cyan
-Write-Host ""
+Write-Host "=== Building CrusaderDEHandicap ($Configuration) ===" -ForegroundColor Cyan
 
-# Find MSBuild
+$props = @("/p:Configuration=$Configuration")
+if ($GameDir) { $props += "/p:GameDir=$GameDir" }
+
+# Find MSBuild (Visual Studio or Build Tools); fall back to dotnet build.
 $msbuildPath = $null
-$vsPaths = @(
-    "C:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\MSBuild.exe",
-    "C:\Program Files\Microsoft Visual Studio\2022\Professional\MSBuild\Current\Bin\MSBuild.exe",
-    "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\MSBuild\Current\Bin\MSBuild.exe"
-)
-
-foreach ($path in $vsPaths) {
-    if (Test-Path $path) {
-        $msbuildPath = $path
-        break
-    }
+$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+if (Test-Path $vswhere) {
+    $msbuildPath = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe' | Select-Object -First 1
 }
 
-if ($null -eq $msbuildPath) {
-    Write-Host "MSBuild not found. Trying dotnet build..." -ForegroundColor Yellow
-    dotnet build --configuration $Configuration
-    if ($LASTEXITCODE -ne 0) {
-        Write-Host "Build failed!" -ForegroundColor Red
-        exit 1
-    }
-} else {
+if ($msbuildPath -and (Test-Path $msbuildPath)) {
     Write-Host "Using MSBuild: $msbuildPath" -ForegroundColor Gray
-    Write-Host "Configuration: $Configuration" -ForegroundColor Gray
-    Write-Host ""
-
-    Write-Host "Restoring NuGet packages..." -ForegroundColor Yellow
-    & $msbuildPath /t:Restore /p:Configuration=$Configuration CrusaderDEHandicap.csproj | Out-Null
-
-    Write-Host "Building project..." -ForegroundColor Yellow
-    & $msbuildPath /t:Build /p:Configuration=$Configuration CrusaderDEHandicap.csproj
-
-    if ($LASTEXITCODE -ne 0) {
-        Write-Host "Build failed!" -ForegroundColor Red
-        exit 1
-    }
-}
-
-$dllPath = Join-Path $GamePath "BepInEx\plugins\CrusaderDEHandicap\CrusaderDEHandicap.dll"
-
-if (Test-Path $dllPath) {
-    $dllSize = (Get-Item $dllPath).Length
-    Write-Host ""
-    Write-Host "Build successful!" -ForegroundColor Green
-    Write-Host "  DLL: $dllPath ($dllSize bytes)" -ForegroundColor Green
-
-    $infoJsonSource = Join-Path $PSScriptRoot "..\info.json"
-    $infoJsonDest   = Join-Path $GamePath "BepInEx\plugins\CrusaderDEHandicap\info.json"
-    if (Test-Path $infoJsonSource) {
-        Copy-Item $infoJsonSource $infoJsonDest -Force
-        Write-Host "  Copied info.json to plugin folder." -ForegroundColor Green
-    }
+    & $msbuildPath $project -restore /t:Build /v:minimal /nologo @props
 } else {
-    Write-Host "Build completed but DLL not found at expected path!" -ForegroundColor Red
-    Write-Host "  Expected: $dllPath" -ForegroundColor Red
+    Write-Host "MSBuild not found. Using dotnet build..." -ForegroundColor Yellow
+    dotnet build $project --nologo -v minimal @props
+}
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "Build failed!" -ForegroundColor Red
     exit 1
 }
+
+$dllPath = Join-Path $outDir 'CrusaderDEHandicap.dll'
+if (-not (Test-Path $dllPath)) {
+    Write-Host "Build completed but DLL not found at: $dllPath" -ForegroundColor Red
+    exit 1
+}
+Write-Host ""
+Write-Host "Build successful: $dllPath ($((Get-Item $dllPath).Length) bytes)" -ForegroundColor Green
+Write-Host "Install into the game only with the game closed: .\scripts\install.ps1 -Install" -ForegroundColor Gray

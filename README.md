@@ -57,7 +57,11 @@ Crusader DE Handicap is a single-player mod. **In a multiplayer game it does not
 
 A single-player mission logs `[Multiplayer] Single-player mission (...): handicap systems active.` instead.
 
-Because it changes nothing in multiplayer, the mod is marked client-side (`"NetworkMode": 0` in `info.json`): players with and without it, or with different versions, can join the same lobby. Building costs it changed in a single-player mission are put back before the next mission starts, so they never carry over into a multiplayer game.
+Because it changes nothing in multiplayer, the mod is marked client-side (`"NetworkMode": 0` in `info.json`), so players with and without it can join the same lobby.
+
+**Every player who has the mod installed must use 1.3.0 or later before joining a multiplayer game.** Version 1.2.2 and older still bill upkeep and change building costs in multiplayer, on that player's machine only, which desyncs the game. The lobby's mod check does not stop them: it does not compare versions of client-side mods, and older versions count as client-side too.
+
+Building costs the mod changed in a single-player mission are put back before the next mission starts, so they never carry over into a multiplayer game. That put-back, at the very start of a mission, is the only building cost change the mod can make in a multiplayer game.
 
 ## Requirements
 

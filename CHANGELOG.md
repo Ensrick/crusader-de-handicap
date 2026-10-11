@@ -1,15 +1,16 @@
 1.3.0 - Inactive in multiplayer games (2026-10-11, #4):
 
-       - **Fix: the mod no longer changes anything in a multiplayer game.** Army upkeep and production cost scaling changed gold and the building cost table on one player's machine only, which desyncs a multiplayer game. In multiplayer the mod now bills no upkeep, takes no gold and changes no building cost, for any player, whatever the config files say.
+       - **Fix: the mod no longer changes anything in a multiplayer game.** Army upkeep and production cost scaling changed gold and the building cost table on one player's machine only, which desyncs a multiplayer game. In multiplayer the mod now bills no upkeep, takes no gold and scales no building cost, for any player, whatever the config files say. The only building cost write it can still make in a multiplayer game is at its very start: putting back costs it left changed in an earlier single-player mission (see below).
+       - **Every player who has the mod installed must use 1.3.0 or later before joining a multiplayer game.** 1.2.2 and older still bill upkeep and change building costs in multiplayer, on that player's machine only. The lobby's mod check does not stop them: it does not compare versions of client-side mods, and 1.2.2 and older count as client-side too.
        - **Decided once per mission, the same way on every machine.** At the start of each mission (and after a single-player save load) the mod checks the game's player list (any real network player), the Script Extender's multiplayer-save flag and its multiplayer-game flag; any one of them means multiplayer. This holds on the host, on every client and when a multiplayer save is loaded. If the player list cannot be read, the mission counts as multiplayer. Every gold or cost change also re-checks the decision right before it is made.
        - **One log line per mission** in `BepInEx/LogOutput.log`: `[Multiplayer] Multiplayer mission (...): Crusader DE Handicap is inactive. ...` or `[Multiplayer] Single-player mission (...): handicap systems active.`
        - **Building costs changed in one mission are put back before the next one starts**, as a fallback for when the normal restore at map unload did not run, so they never carry over into a following (multiplayer) game.
-       - `info.json` now declares `"NetworkMode": 0` (client-side): since the mod changes nothing in multiplayer, players with and without it, or with different versions, can join the same lobby.
+       - `info.json` now declares `"NetworkMode": 0` (client-side): since the mod changes nothing in multiplayer, players with and without it can join the same lobby (but see the 1.3.0-or-later warning above).
        - Unit tests for the multiplayer decision and the cost restore rule (`tests/CrusaderDEHandicap.Tests`, `dotnet test`).
 
-Unreleased - Build and release tooling (2026-10-11, #2):
+Build and release tooling, no plugin change (2026-10-11, #2):
 
-       - **No change to the plugin itself** (no new version).
+       - **No change to the plugin itself** (no version of its own; 1.3.0 is the first release built with this tooling).
        - The build now writes to `bin\<Configuration>\` inside the repository and never into the game folder; a guard fails the build if the output path points into the game. Tomlyn 0.19.0 now comes from NuGet (PackageReference) instead of a machine-specific path, and the game and Script Extender references resolve through a `GameDir` property (default: the standard Steam location; override with `/p:GameDir=...`).
        - `scripts/release.ps1` now only builds and packages. It no longer launches or kills the game and no longer deletes, backs up or restores live config files. The release zip is packed from the build output instead of the game folder.
        - New `scripts/install.ps1` copies a build into the game's plugin folder. It refuses without `-Install` and while the game is running, copies only the shipped plugin files, never touches `BepInEx/config`, and backs up every file it replaces.

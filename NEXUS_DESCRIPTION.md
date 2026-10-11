@@ -6,6 +6,8 @@
 
 [b]Multiplayer[/b]: the mod does nothing in multiplayer games. No upkeep, no gold changes and no building cost changes for any player, whatever the settings say. It is marked client-side, so players with and without it can still play together. Costs it changed in a single-player mission are put back before the next mission starts.
 
+[b]Everyone who has the mod installed must use 1.3.0 or later before playing multiplayer.[/b] Version 1.2.2 and older still bill upkeep and change building costs in multiplayer games, on that player's machine only, which desyncs the game, and the lobby does not stop an older version from joining.
+
 All settings are in [i]BepInEx/config/CrusaderDEHandicap/[/i] and generate automatically on first launch.
 
 [size=4][b]Requirements[/b][/size]

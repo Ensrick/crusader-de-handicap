@@ -100,6 +100,15 @@ All config files are in `BepInEx/config/CrusaderDEHandicap/` and are generated o
 
 Your settings are always preserved. The two `.toml` files are re-written on each map start and save load to refresh the live `# Game base cost:` / `# Recruit cost:` comment lines, so edits to those comment lines won't stick — but your `Exponent` / `UpkeepPerMonth` values are kept. The `.cfg` is managed by BepInEx as usual.
 
+**A `.toml` file with a mistake in it is never overwritten** (since 1.3.4). If an entry cannot be read (a typo such as `UpkeepPerMonth = 5x`, a value that is not a number, an unknown entry or setting, an entry written twice), the mod still uses every other entry, keeps the value it had for the broken one (its default when the game has just started), and names the file, line and entry once in `BepInEx/LogOutput.log`, for example:
+
+```
+[Warning:Crusader DE Handicap] [UpkeepConfig] CrusaderDEHandicap_Upkeep.toml line 12, [CHIMP_TYPE_SPEARMAN]: cannot be read (line 13: ...); keeping UpkeepPerMonth = 0, MonthsBeforeUpkeep = 0, UpkeepPeriodMonths = 1.
+[Warning:Crusader DE Handicap] [UpkeepConfig] CrusaderDEHandicap_Upkeep.toml is left as it is (not rewritten, comment lines not refreshed) until the problems above are fixed. All other entries are used.
+```
+
+The file stays exactly as you wrote it until you fix it; the fix is picked up at the next map start or save load. Up to 1.3.3 one such mistake made the mod overwrite the whole file with default values.
+
 ## Authors and Acknowledgments
 
 - **Ensrick** — Creator of this mod.

@@ -2,7 +2,7 @@
 //
 // PURPOSE: Manages production cost scaling configuration.
 //   - BepInEx CFG: master switch + global/group exponents (real-time)
-//   - TOML: per-building exponent overrides (loaded at launch; reloaded each map start)
+//   - TOML: per-building exponent overrides (loaded at launch; reloaded at each mission-state build)
 //
 // EXPONENT RESOLUTION (highest priority wins):
 //   Per-building TOML value (if >= 0)
@@ -21,10 +21,20 @@
 //   a native ACCESS_VIOLATION because no game session exists yet. All cost reads are
 //   therefore deferred to a mission-state build (map start or save load).
 //
+// READING THE TOML (since 1.3.4, FWP-F-06): entry by entry (Core/TomlEntries.cs). A broken entry
+//   or value keeps the value it had before (the default -1 at launch) and is logged once with the
+//   file, line and entry; every other entry is used. A file that had ANY problem (syntax error,
+//   value that is not a number, unknown entry or setting, entry twice, file unreadable) is never
+//   rewritten, so the user's text stays as it is until they fix it. Up to 1.3.3 one error made
+//   the next map start overwrite the whole file with defaults.
+//
 // AI AGENT NOTES:
 // - GetExponent() is the single entry point for resolving the effective exponent.
 // - User-set values are always preserved across refreshes; only the comment line and
-//   file header are regenerated. The file is rewritten only when its content changes.
+//   file header are regenerated. The file is rewritten only when its content changes and it read
+//   without any problem.
+// - _perBuilding is replaced as a whole by each read, never changed in place: GetExponent runs
+//   from building events on the simulation thread while a build may read the file.
 //
 using System;
 using System.Collections.Generic;
@@ -35,6 +45,7 @@ using BepInEx.Configuration;
 using Tomlyn;
 using Tomlyn.Model;
 using SHCDESE.Interop;
+using CrusaderDEHandicap.Core;
 using CrusaderDEHandicap.Data;
 
 namespace CrusaderDEHandicap.Config
@@ -62,9 +73,16 @@ namespace CrusaderDEHandicap.Config
         private static ConfigEntry<double> _rawResourcesExponent;
         private static ConfigEntry<double> _equipmentWorkshopsExponent;
 
-        // Per-building overrides loaded from TOML. -1 = inherit group.
-        private static readonly Dictionary<eStructs, double> _perBuilding =
+        // Per-building overrides loaded from TOML. -1 = inherit group. Replaced as a whole by each
+        // read (see AI AGENT NOTES).
+        private static volatile Dictionary<eStructs, double> _perBuilding =
             new Dictionary<eStructs, double>();
+
+        // Tracked building names as written in the TOML (eStructs names).
+        private static readonly Dictionary<string, eStructs> _byName =
+            new Dictionary<string, eStructs>(StringComparer.Ordinal);
+
+        private static readonly TomlProblems _problems = new TomlProblems();
 
         private static string _tomlPath;
 
@@ -73,6 +91,8 @@ namespace CrusaderDEHandicap.Config
         internal static void Initialize(ConfigFile cfg, string tomlPath)
         {
             _tomlPath = tomlPath;
+            foreach (eStructs b in ProductionStructures.All)
+                _byName[b.ToString()] = b;
 
             const string section = "Production Cost Scaling";
 
@@ -100,15 +120,18 @@ namespace CrusaderDEHandicap.Config
             {
                 // First launch: no game session yet, so emit a skeleton with placeholder
                 // comments. The real "# Game base cost:" lines are filled in on first map load.
+                var defaults = new Dictionary<eStructs, double>();
                 foreach (eStructs b in ProductionStructures.All)
-                    _perBuilding[b] = -1.0;
+                    defaults[b] = -1.0;
+                _perBuilding = defaults;
                 WriteIfChanged(tomlPath, BuildToml(null));
                 Plugin.Logger.LogInfo($"[ProductionCostConfig] Generated default TOML at {tomlPath}");
             }
             else
             {
-                LoadValuesFromFile(tomlPath);
-                Plugin.Logger.LogInfo($"[ProductionCostConfig] Loaded {_perBuilding.Count} building exponents from TOML.");
+                bool clean = LoadValuesFromFile(tomlPath);
+                Plugin.Logger.LogInfo($"[ProductionCostConfig] Loaded {_perBuilding.Count} building exponents from TOML" +
+                                      (clean ? "." : $" ({_problems.Count} problems, see the warnings above; the file is not rewritten)."));
             }
         }
 
@@ -146,7 +169,8 @@ namespace CrusaderDEHandicap.Config
         /// <summary>
         /// Re-reads user values from disk (preserving any edits), then rewrites the TOML
         /// with fresh "# Game base cost:" comments from live game data. Writes only if the
-        /// content changed. MUST be called when game APIs are safe (a mission-state build), and BEFORE
+        /// content changed, and never when the file had a problem (it stays as the user wrote it).
+        /// MUST be called when game APIs are safe (a mission-state build), and BEFORE
         /// ProductionCostSystem applies its scaled costs, so base costs read clean.
         /// </summary>
         internal static void RefreshFromGame(Func<eStructs, BaseCostSnapshot> costProvider)
@@ -154,8 +178,8 @@ namespace CrusaderDEHandicap.Config
             if (_tomlPath == null) return;
             try
             {
-                if (File.Exists(_tomlPath))
-                    LoadValuesFromFile(_tomlPath); // pick up any user edits since launch
+                if (File.Exists(_tomlPath) && !LoadValuesFromFile(_tomlPath)) // pick up any user edits since launch
+                    return; // a file with a problem is never rewritten
                 WriteIfChanged(_tomlPath, BuildToml(costProvider));
             }
             catch (Exception ex)
@@ -166,29 +190,103 @@ namespace CrusaderDEHandicap.Config
 
         // --- TOML load / build ---
 
-        private static void LoadValuesFromFile(string path)
+        /// <summary>
+        /// Reads the per-building values entry by entry (Core/TomlEntries.cs) and replaces
+        /// _perBuilding. A broken entry or value keeps its previous value; an entry missing from the
+        /// file means -1 (inherit), as before. Each problem is logged once.
+        /// </summary>
+        /// <returns>True when the file had no problem at all (only then may it be rewritten).</returns>
+        private static bool LoadValuesFromFile(string path)
         {
-            try
-            {
-                string text = File.ReadAllText(path);
-                TomlTable doc = Toml.ToModel(text);
+            string file = Path.GetFileName(path);
+            Dictionary<eStructs, double> previous = _perBuilding;
+            _problems.Begin();
 
-                foreach (eStructs building in ProductionStructures.All)
-                {
-                    string key = building.ToString();
-                    if (doc.ContainsKey(key) && doc[key] is TomlTable table && table.ContainsKey("Exponent"))
-                        _perBuilding[building] = Convert.ToDouble(table["Exponent"], CultureInfo.InvariantCulture);
-                    else
-                        _perBuilding[building] = -1.0;
-                }
-            }
+            string text = null;
+            try { text = File.ReadAllText(path); }
             catch (Exception ex)
             {
-                Plugin.Logger.LogError($"[ProductionCostConfig] Failed to parse TOML: {ex.Message}. Using defaults.");
-                foreach (eStructs b in ProductionStructures.All)
-                    if (!_perBuilding.ContainsKey(b)) _perBuilding[b] = -1.0;
+                _problems.Add($"{file}: could not be read ({ex.Message}); keeping the values read before.");
             }
+
+            if (text != null)
+            {
+                var next = new Dictionary<eStructs, double>(previous.Count + 1);
+                var seen = new HashSet<eStructs>();
+
+                foreach (TomlEntry entry in TomlEntries.Read(text))
+                {
+                    eStructs b;
+                    if (entry.Model == null)
+                    {
+                        if (entry.Name != null && _byName.TryGetValue(entry.Name, out b) && seen.Add(b))
+                        {
+                            next[b] = Previous(previous, b);
+                            _problems.Add($"{file} line {entry.Line}, [{entry.Name}]: cannot be read ({entry.Error}); keeping Exponent = {FormatExponent(next[b])}.");
+                        }
+                        else
+                        {
+                            string where = entry.Name == null ? "before the first entry" : "[" + entry.Name + "]";
+                            _problems.Add($"{file} line {entry.Line}, {where}: cannot be read ({entry.Error}).");
+                        }
+                        continue;
+                    }
+
+                    foreach (KeyValuePair<string, object> kv in entry.Model)
+                    {
+                        var table = kv.Value as TomlTable;
+                        if (table == null)
+                        {
+                            _problems.Add($"{file} line {entry.Line}: '{kv.Key}' is outside any [building] entry; not used.");
+                            continue;
+                        }
+                        if (!_byName.TryGetValue(kv.Key, out b))
+                        {
+                            _problems.Add($"{file} line {entry.Line}: [{kv.Key}] is not a tracked building; not used.");
+                            continue;
+                        }
+                        if (!seen.Add(b))
+                        {
+                            _problems.Add($"{file} line {entry.Line}: [{kv.Key}] appears a second time; only the first one is used.");
+                            continue;
+                        }
+
+                        double exp = -1.0; // no Exponent line: inherit, as before
+                        foreach (KeyValuePair<string, object> field in table)
+                        {
+                            if (field.Key != "Exponent")
+                            {
+                                _problems.Add($"{file} line {entry.Line}, [{kv.Key}]: unknown setting '{field.Key}'; not used.");
+                                continue;
+                            }
+                            double v;
+                            if (TomlEntries.TryGetNumber(field.Value, out v))
+                            {
+                                exp = v;
+                            }
+                            else
+                            {
+                                exp = Previous(previous, b);
+                                _problems.Add($"{file} line {entry.Line}, [{kv.Key}] Exponent: {TomlEntries.Show(field.Value)} is not a number; keeping {FormatExponent(exp)}.");
+                            }
+                        }
+                        next[b] = exp;
+                    }
+                }
+
+                foreach (eStructs b in ProductionStructures.All)
+                    if (!seen.Contains(b)) next[b] = -1.0; // entry not in the file: inherit, as before
+                _perBuilding = next;
+            }
+
+            if (_problems.End(msg => Plugin.Logger.LogWarning("[ProductionCostConfig] " + msg)) > 0)
+                Plugin.Logger.LogWarning(
+                    $"[ProductionCostConfig] {file} is left as it is (not rewritten, comment lines not refreshed) until the problems above are fixed. All other entries are used.");
+            return _problems.Count == 0;
         }
+
+        private static double Previous(Dictionary<eStructs, double> previous, eStructs b) =>
+            previous.TryGetValue(b, out double v) ? v : -1.0;
 
         /// <summary>
         /// Builds the full TOML text from current in-memory values plus per-building
@@ -197,6 +295,7 @@ namespace CrusaderDEHandicap.Config
         /// </summary>
         private static string BuildToml(Func<eStructs, BaseCostSnapshot> costProvider)
         {
+            Dictionary<eStructs, double> values = _perBuilding;
             var sb = new StringBuilder();
             sb.AppendLine("# CrusaderDEHandicap — Production Cost Scaling (per-building overrides)");
             sb.AppendLine("#");
@@ -208,6 +307,8 @@ namespace CrusaderDEHandicap.Config
             sb.AppendLine("# The '# Game base cost:' line under each building is refreshed from live game");
             sb.AppendLine("# data every time a map loads. Editing those comment lines has no effect — they");
             sb.AppendLine("# are overwritten. Your Exponent values are always preserved.");
+            sb.AppendLine("# A file with a mistake in it is left exactly as it is (not rewritten); the");
+            sb.AppendLine("# BepInEx log names the file, line and entry. Every other entry is still used.");
             sb.AppendLine();
 
             var groups = new (string label, ProductionGroup group)[]
@@ -226,7 +327,7 @@ namespace CrusaderDEHandicap.Config
                     if (!ProductionStructures.TryGetGroup(b, out ProductionGroup g) || g != group)
                         continue;
 
-                    double val = _perBuilding.TryGetValue(b, out double v) ? v : -1.0;
+                    double val = values.TryGetValue(b, out double v) ? v : -1.0;
                     sb.AppendLine($"[{b}]");
                     sb.AppendLine(CostComment(b, costProvider));
                     sb.AppendLine($"Exponent = {FormatExponent(val)}");

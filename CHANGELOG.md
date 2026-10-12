@@ -1,3 +1,14 @@
+1.3.4 - A mistake in a config file no longer wipes it (2026-10-11, #9):
+
+       - **Fix: one typo in `CrusaderDEHandicap_Upkeep.toml` or `CrusaderDEHandicap_ProductionCosts.toml` no longer costs you the whole file.** Up to 1.3.3 a single syntax error or wrong value (for example `UpkeepPerMonth = 5x`) made the whole file count as unreadable: every value fell back to its default, and the next map start overwrote the file with those defaults, so every value you had entered was lost.
+       - **Each entry is read on its own.** A broken entry keeps the values it had (the defaults when the game has just started), a broken value keeps its own previous value, and every other entry and value is used as written.
+       - **A file with any mistake is never rewritten.** It stays exactly as you wrote it, broken line included, until you fix it; the `# Game base cost:` and `# Recruit cost:` comment lines in it are not refreshed until then. Counted as mistakes: a line that is not valid TOML, a value that is not a number (or not a whole number for upkeep), an entry or setting the mod does not know, and an entry written twice (the first one is used). A file that cannot be opened keeps the values read before.
+       - **Each problem is logged once** in `BepInEx/LogOutput.log` as a warning with the file name, line and entry, followed by one line saying the file is left as it is. The same problem is not logged again at every map start; after you fix the file, a new mistake is logged again.
+       - `true` and `false` are now mistakes where a number belongs (they used to count as 1 and 0). Quoted numbers (`"5"`) are still read, and whole-number settings still accept a decimal value and round it, as before.
+       - The settings read from the files are now swapped in as a whole, so a map start reading the files never overlaps a building placement or month change reading them half-updated.
+       - The generated `.toml` headers say that a file with a mistake is left as it is (each file is rewritten once at the next map start to add these two comment lines; your values are kept).
+       - Unit tests for reading entry by entry (a syntax error, an unclosed string, a broken header, line numbers, value checks, logging once).
+
 1.3.3 - Cost scaling changes only the prices it scales (2026-10-11, #8):
 
        - **Fix: production cost scaling no longer writes building prices it does not change.** Up to 1.3.2 the mod read every tracked building's price when a mission started and wrote that copy back, for all five materials, every time you placed or demolished a tracked building, even at the default settings where nothing scales. A price another mod (or the game) set after the mission started was lost at your next placement of that type. Now nothing is written while the scaled price equals the base price: never for the first building of a type, never with an exponent of 0, and so never at the default settings.

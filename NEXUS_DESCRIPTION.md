@@ -8,7 +8,7 @@
 
 [b]Everyone who has the mod installed must use 1.3.0 or later before playing multiplayer.[/b] Version 1.2.2 and older still bill upkeep and change building costs in multiplayer games, on that player's machine only, which desyncs the game, and the lobby does not stop an older version from joining.
 
-All settings are in [i]BepInEx/config/CrusaderDEHandicap/[/i] and generate automatically on first launch.
+All settings are in [i]BepInEx/config/CrusaderDEHandicap/[/i] and generate automatically on first launch. A config file with a mistake in it is never overwritten: the mod uses every other entry, keeps the previous value for the broken one, and names the file, line and entry in the BepInEx log.
 
 [size=4][b]Requirements[/b][/size]
 

@@ -120,6 +120,7 @@
     <Compile Include="Core\CostRestore.cs" />
     <Compile Include="Core\CostScaling.cs" />
     <Compile Include="Core\RegistrationBuilder.cs" />
+    <Compile Include="Core\TomlEntries.cs" />
     <Compile Include="Core\SavedRecordSlot.cs" />
     <Compile Include="Core\UpkeepRecord.cs" />
     <Compile Include="Core\UpkeepRules.cs" />

@@ -1,6 +1,6 @@
 # Crusader DE Handicap
 
-Crusader DE Handicap is a difficulty mod for Stronghold Crusader: Definitive Edition that adds two optional economic handicap systems for the local human player. AI lords are never affected. It uses **BepInEx 5** alongside the **Stronghold Crusader DE Script Extender (SHCDE-SE)** as its API.
+Crusader DE Handicap is a difficulty mod for Stronghold Crusader: Definitive Edition that adds two optional economic handicap systems for the local human player. Army upkeep never bills AI lords; production cost scaling raises prices that AI lords pay too (see [AI lords pay the scaled price too](#ai-lords-pay-the-scaled-price-too)). It uses **BepInEx 5** alongside the **Stronghold Crusader DE Script Extender (SHCDE-SE)** as its API.
 
 Both systems are **disabled by default** — opt in by editing the config files.
 
@@ -22,6 +22,12 @@ Where N is the number of that building type you already own. The scaled cost is 
 | 4th placement       | 4× base            | 8× base   | 16× base              |
 
 Tracked building types: farms, food workshops, raw resource buildings, equipment workshops.
+
+**What it writes.** The mod changes a building's price only when the scaled price differs from the unscaled one: never for the first building of a type, never with an exponent of 0, and so never at the default settings. The unscaled price is the one in the game's price table when the mod first changes it in a mission, so a price that another mod set before then is the one that gets scaled. If another mod changes the price later, the mod scales from that new price at your next placement or demolition of that type. When a mission ends, the mod puts back only the prices it changed itself.
+
+#### AI lords pay the scaled price too
+
+The game keeps one building price per building type for all players (the Script Extender's building cost functions take only a building type, not a player). So while your scaled price is in effect, an AI lord placing that building type pays it as well: with linear scaling and 3 wheat farms of yours, the next wheat farm costs 4x base for you and for every AI lord. Army upkeep is not affected by this; it only ever bills you. This stays so until a per-player building cost function exists.
 
 Configure via `CrusaderDEHandicap_Settings.cfg` (global and per-group exponents) and `CrusaderDEHandicap_ProductionCosts.toml` (per-building overrides).
 

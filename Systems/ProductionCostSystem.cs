@@ -2,45 +2,64 @@
 //
 // PURPOSE: Applies exponential cost scaling when the local human player places production buildings.
 //
-// HOW IT WORKS:
+// HOW IT WORKS (cell rules in Core/CostScaling.cs):
 //   1. Mission state (BuildMissionState, called by Systems/MissionLifecycle.cs at OnStartMap Post
-//      and after a single-player save load): cache base costs for all tracked types; apply initial
-//      scaled costs based on any buildings already present (e.g., loaded save game).
-//   2. OnBuildingSpawn (Post): N = count after placement; call SetXCost(type, base * (N+1)^exp)
-//      so the NEXT placement of this type costs more. The game enforces the new cost
-//      and the Noesis GUI updates automatically.
+//      and after a single-player save load): for every tracked type the local player already owns
+//      (e.g., a loaded save), set the scaled cost of the next placement.
+//   2. OnBuildingSpawn (Post): N = count after placement; the next placement is number N+1, so its
+//      cost is unscaled * (N+1)^exp. The game enforces the cost and the build panel shows it.
 //   3. OnBuildingBulldoze / OnBuildingDelete (Pre): read type/owner before deletion;
-//      M = count - 1 (after removal); call SetXCost to scale cost back down.
-//   4. OnUnloadMap: restore all modified costs to their cached base values.
+//      M = count - 1 (after removal); the cost scales back down to unscaled * (M+1)^exp.
+//   4. OnUnloadMap (Pre): give back every cell the mod holds (Core/CostRestore.cs decides the value).
 //   5. OnStartMap (Pre), and OnLoadSave (Pre) through MissionLifecycle: if an earlier mission's
-//      changes were not restored (step 4 did not run or failed), put them back before anything
+//      cells were not given back (step 4 did not run or failed), give them back before anything
 //      reads the table (RestoreLeftovers). MissionLifecycle also calls it before every build, so a
-//      second build of the same mission starts from base values again (idempotent).
+//      second build of the same mission starts from unscaled values again (idempotent).
+//
+// WHAT IS WRITTEN (since 1.3.3; FWP-F-05, FWP-C-05):
+//   - Nothing while the scaled cost equals the unscaled one (next placement is the first of its
+//     type, exponent 0, or a cost of 0). At the default config (every exponent -1, which resolves
+//     to 0) the mod never writes the table.
+//   - The unscaled cost of a cell is read from the table at the mod's first write of that cell in
+//     the mission, so a cost another mod set before then is the one that gets scaled. A value
+//     another mod writes later replaces it as the unscaled cost at the next placement or removal
+//     of that type (Core/CostScaling.cs).
+//   - Restores write only cells the mod holds, never the others.
+//   Every write is read back; a write that did not land leaves the cell's state as it was (SE's
+//   setters return without writing on a bad index or a missing Unity table,
+//   GameBuildingManagerAPI.cs:1303-1314 at SE v2.14.1).
+//
+// AI LORDS PAY THE SCALED COST TOO (FWP-F-02): SE's cost getters and setters take only a building
+//   type, no player (GameBuildingManagerAPI.cs:1287-1448 at SE v2.14.1, one cell per type), so
+//   the table holds one price per type for every player. While the local player's scaled cost is
+//   in the table, an AI lord placing that type pays it as well. Documented in README and Nexus
+//   page; a per-player cost API (FWP-FW-12) would be needed to change it.
 //
 // THREADS: building events come from the simulation; builds and restores from map events (and a
-//   save's post-loading may already run the simulation). Every access to _baseCosts and _written,
-//   and each event's count-and-write, holds _sync. Uncontended in normal play: one lock per local
-//   production-building event. A build that ever runs while the simulation does (the post-load
-//   rebuild) holds it for the whole build, so a building event waits a few milliseconds then.
+//   save's post-loading may already run the simulation). Every access to the cell state, and each
+//   event's count-and-write, holds _sync. Uncontended in normal play.
 //
-// MULTIPLAYER (MultiplayerGuard): in a multiplayer mission nothing is cached and no scaled cost
-//   is written; every scaling path checks MultiplayerGuard.WritesAllowed first. The two restore
-//   paths do not check it, by design: OnUnloadMap writes only what _baseCosts holds (empty in a
-//   multiplayer mission), and RestoreLeftovers puts back only cells this mod left changed by an
-//   earlier single-player mission (toward base, so never a new difference).
+// COST: every building event of every player is O(1) and allocation-free up to the tracked-type
+//   check. A local placement or removal of a tracked type then reads the exponent; at exponent 0
+//   with no held cell it returns there. Above 0 it counts the player's buildings of that type in one
+//   pass over SE's building array (no allocation; was a list per event up to 1.3.2) and plans five
+//   cells. One log line per placement that wrote something.
+//
+// MULTIPLAYER (MultiplayerGuard): in a multiplayer mission no scaled cost is written; every scaling
+//   path checks MultiplayerGuard.WritesAllowed first. The restore paths do not check it, by design:
+//   they write only cells this mod holds from a single-player mission (toward the unscaled cost,
+//   so never a new difference between peers); in a multiplayer mission the mod holds none.
 //
 // AI AGENT NOTES:
 // - SetWoodCost / SetStoneCost / etc. write to BOTH the native cost array (game enforcement)
-//   AND the Noesis visual pointer (GUI display). No manual RemoveGood needed.
-// - Base costs are cached from GetXCost at each mission-state build, before any SetXCost calls.
-//   This captures any CrusaderDETweaker overrides that may be active.
-// - Only fires for the local human player. AI is never affected.
+//   AND the Unity-side table (build panel display). No manual RemoveGood needed.
 // - OnBuildingBulldoze and OnBuildingDelete use Pre phase so building data is still
 //   valid for type/owner lookup.
-// - N^0 = 1 → exp=0 means cost never scales (always base). This is correct behaviour.
+// - N^0 = 1 -> exp=0 means cost never scales (always base). This is correct behaviour.
 //
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using R3;
 using SHCDESE.EventAPI;
 using SHCDESE.EventAPI.Buildings;
@@ -54,27 +73,35 @@ namespace CrusaderDEHandicap.Systems
 {
     internal static class ProductionCostSystem
     {
-        // Cached base costs per building type, read at each mission-state build.
-        private static readonly Dictionary<eStructs, (int Wood, int Stone, int Iron, int Pitch, int Gold)> _baseCosts
-            = new Dictionary<eStructs, (int, int, int, int, int)>();
+        // Material order of a row of cells. Names for the log line.
+        private const int Materials = 5;
+        private const int Wood = 0, Stone = 1, Iron = 2, Pitch = 3, Gold = 4;
 
-        // Last values this mod wrote per building type in the current mission. Cleared once they
-        // are restored; anything still here at the next mission start is put back then.
-        private static readonly Dictionary<eStructs, (int Wood, int Stone, int Iron, int Pitch, int Gold)> _written
-            = new Dictionary<eStructs, (int, int, int, int, int)>();
+        // Tracked types in a fixed order, and their row index. Built once in Initialize.
+        private static eStructs[] _types;
+        private static Dictionary<eStructs, int> _row;
 
-        // Guards _baseCosts and _written (see THREADS in the header).
+        // The mod's state per cell: _cells[row * Materials + material]. Guarded by _sync.
+        private static CostCell[] _cells;
+
+        // Guards _cells (see THREADS in the header).
         private static readonly object _sync = new object();
 
         internal static void Initialize()
         {
+            var types = new List<eStructs>(ProductionStructures.All);
+            _types = types.ToArray();
+            _row = new Dictionary<eStructs, int>(_types.Length);
+            for (int i = 0; i < _types.Length; i++) _row[_types[i]] = i;
+            _cells = new CostCell[_types.Length * Materials];
+
             // OnStartMap/OnUnloadMap are each raised TWICE (Phase.Pre and Phase.Post).
-            //   OnStartMap  -> Pre:  put back anything an earlier mission left (RestoreLeftovers),
+            //   OnStartMap  -> Pre:  give back anything an earlier mission left (RestoreLeftovers),
             //                        before anything reads the table.
-            //   OnUnloadMap -> Pre:  restore base costs while the session is still valid.
+            //   OnUnloadMap -> Pre:  give back every held cell while the session is still valid.
             // Systems/MissionLifecycle.cs runs RestoreLeftovers at OnLoadSave Pre (before a save
             // replaces the running mission) and runs the build (BuildMissionState) after
-            // RestoreLeftovers and ConfigRefreshSystem.Refresh, so it never caches a scaled cost as base.
+            // RestoreLeftovers and ConfigRefreshSystem.Refresh.
             MapLoaderR3EventHooks.OnStartMap.Observable
                 .Where(a => a.Phase == EventHookPhase.Pre)
                 .Subscribe(_ => RestoreLeftovers("Mission start", "left changed by the previous mission"));
@@ -91,9 +118,9 @@ namespace CrusaderDEHandicap.Systems
         // --- Map lifecycle ---
 
         /// <summary>
-        /// Caches the base costs and applies the scaled cost of the next placement for every tracked
-        /// type the local player already owns. Idempotent: it first puts back what an earlier build
-        /// wrote, so it always caches true base values. Called by Systems/MissionLifecycle.cs.
+        /// Sets the scaled cost of the next placement for every tracked type the local player already
+        /// owns. Idempotent: it first gives back what an earlier build wrote, so it always scales from
+        /// unscaled values. Called by Systems/MissionLifecycle.cs.
         /// </summary>
         internal static void BuildMissionState(string trigger)
         {
@@ -102,38 +129,30 @@ namespace CrusaderDEHandicap.Systems
                 // MissionLifecycle restored already; this pass only matters if a building event wrote
                 // in between (a save's post-loading can run the simulation). No-op otherwise.
                 RestoreLeftovers($"Mission state ({trigger})", "an earlier build of this mission had changed");
-                _baseCosts.Clear();
 
                 if (!ProductionCostConfig.Enabled) return;
-                if (!MultiplayerGuard.WritesAllowed) return; // multiplayer: cache nothing, write nothing
+                if (!MultiplayerGuard.WritesAllowed) return; // multiplayer: write nothing
 
                 try
                 {
-                    // Cache base costs before any SetXCost calls.
-                    foreach (eStructs type in ProductionStructures.All)
-                    {
-                        _baseCosts[type] = (
-                            Plugin.BuildingApi.GetWoodCost(type),
-                            Plugin.BuildingApi.GetStoneCost(type),
-                            Plugin.BuildingApi.GetIronIngotCost(type),
-                            Plugin.BuildingApi.GetRawPitchCost(type),
-                            Plugin.BuildingApi.GetGoldCost(type)
-                        );
-                    }
-
-                    // Apply scaled costs based on buildings already present (e.g., loaded save).
                     int localId = Plugin.PlayerApi.GetLocalPlayerId();
                     if (Plugin.PlayerApi.IsAIPlayer(localId)) return;
 
-                    int updated = 0;
-                    foreach (eStructs type in ProductionStructures.All)
+                    bool dbg = HandicapConfig.DebugLogging;
+                    int scaledTypes = 0, written = 0;
+                    for (int row = 0; row < _types.Length; row++)
                     {
-                        int M = CountBuildingsOfType(localId, type);
-                        UpdateCostForNextPlacement(type, M);
-                        if (M > 0) updated++;
+                        eStructs type = _types[row];
+                        double exp = ProductionCostConfig.GetExponent(type);
+                        if (!(exp > 0)) continue; // never scales: no count, no write
+                        int owned = CountOwned(localId, type);
+                        if (owned == 0) continue; // next placement is the first: no write
+                        int w = ApplyLocked(row, owned + 1, exp, dbg);
+                        if (w > 0) { scaledTypes++; written += w; }
                     }
 
-                    Plugin.Logger.LogInfo($"[ProductionCostSystem] Mission state ({trigger}): costs cached for {_baseCosts.Count} types; {updated} types had existing buildings.");
+                    Plugin.Logger.LogInfo(
+                        $"[ProductionCostSystem] Mission state ({trigger}): {written} cost values written for {scaledTypes} of {_types.Length} tracked types.");
                 }
                 catch (Exception ex)
                 {
@@ -144,38 +163,17 @@ namespace CrusaderDEHandicap.Systems
 
         private static void OnUnloadMap()
         {
-            // Restore costs to base so a subsequent game session starts clean. In a multiplayer
-            // mission _baseCosts is empty (nothing was cached), so this writes nothing.
-            lock (_sync)
-            {
-                try
-                {
-                    foreach (var kvp in _baseCosts)
-                    {
-                        eStructs type = kvp.Key;
-                        var (wood, stone, iron, pitch, gold) = kvp.Value;
-                        Plugin.BuildingApi.SetWoodCost(type,     wood);
-                        Plugin.BuildingApi.SetStoneCost(type,    stone);
-                        Plugin.BuildingApi.SetIronIngotCost(type, iron);
-                        Plugin.BuildingApi.SetRawPitchCost(type, pitch);
-                        Plugin.BuildingApi.SetGoldCost(type,     gold);
-                    }
-                    _written.Clear();
-                    _baseCosts.Clear();
-                }
-                catch (Exception ex)
-                {
-                    // Keep _baseCosts and _written: RestoreLeftovers puts them back at the next mission start.
-                    Plugin.Logger.LogError($"[ProductionCostSystem] OnUnloadMap restore error: {ex.Message}. Retrying at the next mission start.");
-                }
-            }
+            // Give every held cell back so a following game starts clean. A cell whose write-back
+            // fails stays held and is retried at the next mission start (RestoreLeftovers).
+            RestoreLeftovers("Map unload", "this mission had changed");
         }
 
         /// <summary>
-        /// Puts back cost cells an earlier mission (or an earlier build of this one) changed and did
-        /// not restore, so nothing this mod wrote in a single-player mission survives into the next
-        /// mission (multiplayer included). Writes only cells this mod changed (see CostRestore). Runs
-        /// at OnStartMap Pre, OnLoadSave Pre and before every build; a no-op in the normal case.
+        /// Gives back every cell this mod holds (Core/CostScaling.cs, Release; the value written is
+        /// Core/CostRestore.cs's rule), so nothing this mod wrote in a single-player mission survives
+        /// into the next mission (multiplayer included). Cells the mod does not hold are never
+        /// written. Runs at OnUnloadMap Pre, OnStartMap Pre, OnLoadSave Pre and before every build;
+        /// a no-op when nothing is held.
         /// </summary>
         /// <param name="when">Log prefix: the moment ("Mission start", "Save load", ...).</param>
         /// <param name="whose">Log text: whose values are put back.</param>
@@ -183,39 +181,31 @@ namespace CrusaderDEHandicap.Systems
         {
             lock (_sync)
             {
-                if (_written.Count == 0)
-                {
-                    _baseCosts.Clear();
-                    return;
-                }
-
+                if (_cells == null) return;
                 int restored = 0;
-                try
+                for (int i = 0; i < _cells.Length; i++)
                 {
-                    foreach (var kvp in _written)
+                    if (!_cells[i].Held) continue;
+                    try
                     {
-                        eStructs type = kvp.Key;
-                        if (!_baseCosts.TryGetValue(type, out var b)) continue;
-                        var w = kvp.Value;
-                        int v;
-                        if (CostRestore.TryGetRestoreValue(b.Wood,  w.Wood,  Plugin.BuildingApi.GetWoodCost(type),      out v)) { Plugin.BuildingApi.SetWoodCost(type, v);      restored++; }
-                        if (CostRestore.TryGetRestoreValue(b.Stone, w.Stone, Plugin.BuildingApi.GetStoneCost(type),     out v)) { Plugin.BuildingApi.SetStoneCost(type, v);     restored++; }
-                        if (CostRestore.TryGetRestoreValue(b.Iron,  w.Iron,  Plugin.BuildingApi.GetIronIngotCost(type), out v)) { Plugin.BuildingApi.SetIronIngotCost(type, v); restored++; }
-                        if (CostRestore.TryGetRestoreValue(b.Pitch, w.Pitch, Plugin.BuildingApi.GetRawPitchCost(type),  out v)) { Plugin.BuildingApi.SetRawPitchCost(type, v);  restored++; }
-                        if (CostRestore.TryGetRestoreValue(b.Gold,  w.Gold,  Plugin.BuildingApi.GetGoldCost(type),      out v)) { Plugin.BuildingApi.SetGoldCost(type, v);      restored++; }
+                        eStructs type = _types[i / Materials];
+                        int material = i % Materials;
+                        CostCell cell = _cells[i];
+                        int value;
+                        if (CostScaling.Release(ref cell, GetCost(type, material), out value))
+                        {
+                            SetCost(type, material, value);
+                            restored++;
+                        }
+                        _cells[i] = cell; // given back only once the write did not throw
                     }
-                    if (restored > 0)
-                        Plugin.Logger.LogInfo($"[ProductionCostSystem] {when}: put back {restored} building cost values {whose}.");
+                    catch (Exception ex)
+                    {
+                        Plugin.Logger.LogError($"[ProductionCostSystem] {when}: restore of a cost value failed ({ex.Message}); retried at the next restore.");
+                    }
                 }
-                catch (Exception ex)
-                {
-                    Plugin.Logger.LogError($"[ProductionCostSystem] RestoreLeftovers ({when}) error: {ex.Message}");
-                }
-                finally
-                {
-                    _written.Clear();
-                    _baseCosts.Clear();
-                }
+                if (restored > 0)
+                    Plugin.Logger.LogInfo($"[ProductionCostSystem] {when}: put back {restored} building cost values {whose}.");
             }
         }
 
@@ -227,12 +217,12 @@ namespace CrusaderDEHandicap.Systems
 
             if (args.Phase != EventHookPhase.Post)
             {
-                if (dbg) Plugin.Logger.LogInfo($"[PCS-DBG] OnBuildingSpawn phase={args.Phase} — skipping (not Post)");
+                if (dbg) Plugin.Logger.LogInfo($"[PCS-DBG] OnBuildingSpawn phase={args.Phase}: skipping (not Post)");
                 return;
             }
             if (!ProductionCostConfig.Enabled)
             {
-                if (dbg) Plugin.Logger.LogInfo("[PCS-DBG] OnBuildingSpawn — feature disabled");
+                if (dbg) Plugin.Logger.LogInfo("[PCS-DBG] OnBuildingSpawn: feature disabled");
                 return;
             }
             if (!MultiplayerGuard.WritesAllowed) return; // multiplayer (or no mission): no work at all
@@ -246,15 +236,10 @@ namespace CrusaderDEHandicap.Systems
                 if (Plugin.PlayerApi.IsAIPlayer(localId)) { if (dbg) Plugin.Logger.LogInfo("[PCS-DBG]   Skip: AI player"); return; }
 
                 eStructs type = args.Building;
-                if (!ProductionStructures.IsProduction(type)) { if (dbg) Plugin.Logger.LogInfo($"[PCS-DBG]   Skip: {type} not tracked"); return; }
+                int row;
+                if (!_row.TryGetValue(type, out row)) { if (dbg) Plugin.Logger.LogInfo($"[PCS-DBG]   Skip: {type} not tracked"); return; }
 
-                lock (_sync) // count and write together, so a concurrent build cannot interleave
-                {
-                    int M = CountBuildingsOfType(localId, type);
-                    if (dbg) Plugin.Logger.LogInfo($"[PCS-DBG]   {type}: count after placement M={M}, setting cost for next (M+1={M + 1})");
-
-                    UpdateCostForNextPlacement(type, M, dbg);
-                }
+                OnOwnedCountChanged(row, localId, 0, dbg);
             }
             catch (Exception ex)
             {
@@ -289,16 +274,12 @@ namespace CrusaderDEHandicap.Systems
                 if (Plugin.PlayerApi.IsAIPlayer(localId)) return;
 
                 eStructs type = Plugin.BuildingApi.GetType(buildingId);
-                if (!ProductionStructures.IsProduction(type)) return;
+                int row;
+                if (!_row.TryGetValue(type, out row)) return;
 
-                lock (_sync) // count and write together, so a concurrent build cannot interleave
-                {
-                    // Pre phase: building still exists in count. After removal, M = count - 1.
-                    int M = Math.Max(0, CountBuildingsOfType(localId, type) - 1);
-                    if (dbg) Plugin.Logger.LogInfo($"[PCS-DBG] BuildingRemoval: {type} id={buildingId} M_after={M}, setting cost for next (M+1={M + 1})");
-
-                    UpdateCostForNextPlacement(type, M, dbg);
-                }
+                if (dbg) Plugin.Logger.LogInfo($"[PCS-DBG] BuildingRemoval: {type} id={buildingId}");
+                // Pre phase: the building still counts. After removal there is one fewer.
+                OnOwnedCountChanged(row, localId, -1, dbg);
             }
             catch (Exception ex)
             {
@@ -306,61 +287,118 @@ namespace CrusaderDEHandicap.Systems
             }
         }
 
-        // --- Cost update ---
-
         /// <summary>
-        /// Sets the cost for this building type based on the player currently owning M of them.
-        /// The next placement will be building #(M+1), so cost = base * (M+1)^exp.
+        /// The local player's count of one tracked type changed: set the cost of the next placement.
+        /// At exponent 0 with no held cell this returns without counting or writing (the default config).
         /// </summary>
-        private static void UpdateCostForNextPlacement(eStructs type, int M, bool dbg = false)
+        /// <param name="adjust">Added to the counted buildings: -1 in a removal's Pre phase.</param>
+        private static void OnOwnedCountChanged(int row, int localId, int adjust, bool dbg)
         {
-            lock (_sync) // re-entrant: BuildMissionState already holds it
+            eStructs type = _types[row];
+            double exp = ProductionCostConfig.GetExponent(type);
+            lock (_sync) // count and write together, so a concurrent build cannot interleave
             {
-                if (!MultiplayerGuard.WritesAllowed) return; // checked right before every table write
-                if (!_baseCosts.TryGetValue(type, out var b)) return;
-
-                double exp  = ProductionCostConfig.GetExponent(type);
-                int    nextN = M + 1; // ordinal of the next placement
-
-                int wood  = NextCost(b.Wood,  nextN, exp);
-                int stone = NextCost(b.Stone, nextN, exp);
-                int iron  = NextCost(b.Iron,  nextN, exp);
-                int pitch = NextCost(b.Pitch, nextN, exp);
-                int gold  = NextCost(b.Gold,  nextN, exp);
-
-                if (dbg) Plugin.Logger.LogInfo(
-                    $"[PCS-DBG]   {type} exp={exp:F2} N={nextN}: wood={wood} stone={stone} iron={iron} pitch={pitch} gold={gold}");
-
-                // Recorded before writing, so a write that fails halfway is still put back later.
-                _written[type] = (wood, stone, iron, pitch, gold);
-                Plugin.BuildingApi.SetWoodCost(type,      wood);
-                Plugin.BuildingApi.SetStoneCost(type,     stone);
-                Plugin.BuildingApi.SetIronIngotCost(type, iron);
-                Plugin.BuildingApi.SetRawPitchCost(type,  pitch);
-                Plugin.BuildingApi.SetGoldCost(type,      gold);
-
-                Plugin.Logger.LogInfo(
-                    $"[ProductionCostSystem] {type}: next placement cost → wood={wood} stone={stone} iron={iron} pitch={pitch} gold={gold} (N={nextN}, exp={exp:F2})");
+                bool scales = exp > 0;
+                if (!scales && !RowHeldLocked(row))
+                {
+                    if (dbg) Plugin.Logger.LogInfo($"[PCS-DBG]   {type}: exponent {exp:F2}, nothing held: no write");
+                    return;
+                }
+                int owned = scales ? Math.Max(0, CountOwned(localId, type) + adjust) : 0;
+                if (dbg) Plugin.Logger.LogInfo($"[PCS-DBG]   {type}: owned after the change M={owned}, next placement N={owned + 1}");
+                ApplyLocked(row, owned + 1, exp, dbg);
             }
         }
 
-        private static int NextCost(int baseCost, int N, double exp)
+        // --- Cost update ---
+
+        /// <summary>
+        /// Plans and writes the five cells of one type for "the next placement is number
+        /// <paramref name="ordinal"/>" (Core/CostScaling.cs). Writes only cells whose value changes;
+        /// reads each write back and keeps the cell's previous state when it did not land.
+        /// </summary>
+        /// <returns>The number of cells written.</returns>
+        private static int ApplyLocked(int row, int ordinal, double exp, bool dbg)
         {
-            if (baseCost <= 0 || N <= 0) return baseCost;
-            double scaled = baseCost * Math.Pow(N, exp);
-            return scaled >= int.MaxValue ? int.MaxValue : (int)scaled;
+            if (!MultiplayerGuard.WritesAllowed) return 0; // checked right before every table write
+
+            eStructs type = _types[row];
+            int written = 0, failed = 0;
+            for (int m = 0; m < Materials; m++)
+            {
+                int i = row * Materials + m;
+                CostCell before = _cells[i];
+                int value;
+                if (!CostScaling.Plan(ref _cells[i], GetCost(type, m), ordinal, exp, out value)) continue;
+                try { SetCost(type, m, value); }
+                catch { _cells[i] = before; throw; }
+                if (GetCost(type, m) != value) { _cells[i] = before; failed++; continue; }
+                written++;
+            }
+
+            if (written > 0)
+                Plugin.Logger.LogInfo(
+                    $"[ProductionCostSystem] {type}: next placement cost → wood={GetCost(type, Wood)} stone={GetCost(type, Stone)} iron={GetCost(type, Iron)} pitch={GetCost(type, Pitch)} gold={GetCost(type, Gold)} (N={ordinal}, exp={exp:F2}, {written} values written)");
+            else if (dbg)
+                Plugin.Logger.LogInfo($"[PCS-DBG]   {type}: N={ordinal} exp={exp:F2}: no value changes, nothing written");
+            if (failed > 0)
+                Plugin.Logger.LogWarning($"[ProductionCostSystem] {type}: {failed} cost values did not take the written value; left as they are.");
+            return written;
         }
 
-        private static int CountBuildingsOfType(int playerId, eStructs type)
+        private static bool RowHeldLocked(int row)
         {
-            var results = new List<int>();
-            Plugin.BuildingApi.GetAllBuildings(
-                results,
-                stateFilter:  AliveState.IsAlive,
-                buildingType: type,
-                relationship: PlayerRelationship.Self,
-                povPlayerId:  playerId);
-            return results.Count;
+            int start = row * Materials;
+            for (int m = 0; m < Materials; m++)
+                if (_cells[start + m].Held) return true;
+            return false;
+        }
+
+        private static int GetCost(eStructs type, int material)
+        {
+            switch (material)
+            {
+                case Wood:  return Plugin.BuildingApi.GetWoodCost(type);
+                case Stone: return Plugin.BuildingApi.GetStoneCost(type);
+                case Iron:  return Plugin.BuildingApi.GetIronIngotCost(type);
+                case Pitch: return Plugin.BuildingApi.GetRawPitchCost(type);
+                default:    return Plugin.BuildingApi.GetGoldCost(type);
+            }
+        }
+
+        private static void SetCost(eStructs type, int material, int value)
+        {
+            switch (material)
+            {
+                case Wood:  Plugin.BuildingApi.SetWoodCost(type, value);      break;
+                case Stone: Plugin.BuildingApi.SetStoneCost(type, value);     break;
+                case Iron:  Plugin.BuildingApi.SetIronIngotCost(type, value); break;
+                case Pitch: Plugin.BuildingApi.SetRawPitchCost(type, value);  break;
+                default:    Plugin.BuildingApi.SetGoldCost(type, value);      break;
+            }
+        }
+
+        /// <summary>
+        /// Alive buildings of <paramref name="type"/> owned by <paramref name="playerId"/>: the same
+        /// match as SE's GetAllBuildings(IsAlive, type, Self, player) (GameBuildingManagerAPI.cs:1750-1783,
+        /// 1806 at SE v2.14.1), counted in one pass over SE's building array without allocating
+        /// (QueryBuildings, :1738-1741; GameStructQuery.Enumerator, Interop/Query/GameStructQuery.cs:189-226).
+        /// r_AliveState, r_BuildingType and r_PlayerIdOwner have the same name and type from SE v2.8.0
+        /// to v2.14.1 (Interop/GameBuilding.cs). NoInlining: a missing member fails here, inside the
+        /// caller's try/catch.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static int CountOwned(int playerId, eStructs type)
+        {
+            int count = 0;
+            var e = Plugin.BuildingApi.QueryBuildings().GetEnumerator();
+            while (e.MoveNext())
+            {
+                ref GameBuilding b = ref e.Current;
+                if (b.r_AliveState == AliveState.IsAlive && b.r_BuildingType == type && b.r_PlayerIdOwner == playerId)
+                    count++;
+            }
+            return count;
         }
     }
 }

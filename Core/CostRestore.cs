@@ -1,8 +1,9 @@
 // Core/CostRestore.cs
 //
-// PURPOSE: Decides what to write back into one building-cost cell that an earlier mission's
-//   Production Cost Scaling changed and did not restore (normally OnUnloadMap restores it; this
-//   is the fallback that runs at the next mission start, before anything reads the table).
+// PURPOSE: Decides what to write back into one building-cost cell Production Cost Scaling holds
+//   when it gives the cell back: at map unload, as the fallback at the next mission start or save
+//   load (when the unload restore did not run), and when a mission turns out to be multiplayer.
+//   Only cells the mod holds get here (Core/CostScaling.cs, Release).
 //
 // WHY BOTH CASES WRITE:
 //   SE's SetXCost writes two places: the game's cost table and the Unity-side cost table the
@@ -21,7 +22,7 @@ namespace CrusaderDEHandicap.Core
 {
     internal static class CostRestore
     {
-        /// <param name="baseValue">The value cached at the start of the earlier mission.</param>
+        /// <param name="baseValue">The cell's unscaled price, read just before the mod's first write.</param>
         /// <param name="written">The last value this mod wrote into the cell.</param>
         /// <param name="current">The value the game cell holds now.</param>
         /// <param name="value">The value to write when the method returns true.</param>

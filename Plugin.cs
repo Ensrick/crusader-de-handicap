@@ -33,7 +33,7 @@ namespace CrusaderDEHandicap
     {
         internal const string Guid    = "CrusaderDEHandicap";
         internal const string Name    = "Crusader DE Handicap";
-        internal const string Version = "1.3.2"; // must match info.json "Version"
+        internal const string Version = "1.3.3"; // must match info.json "Version"
     }
 
     [BepInPlugin(PluginInfo.Guid, PluginInfo.Name, PluginInfo.Version)]

@@ -7,6 +7,9 @@
 // - Storage buildings (Armoury, Goodsyard, Granary) are excluded — they don't produce goods.
 // - STRUCT_QUARRYPILE is a visual/resource pile, not a placeable building — excluded.
 // - Group enum is used to resolve the config exponent hierarchy.
+// - Housing (since 1.3.7, GitLab #5): the Hovel (STRUCT_HOVEL, SE Interop/EStructs.cs:11 at v2.8.0
+//   and v2.14.1) on request, although it produces no goods. It inherits like the other groups, so
+//   at the default settings nothing changes; with a GlobalExponent above 0 hovels scale too.
 //
 using System.Collections.Generic;
 using SHCDESE.Interop;
@@ -19,6 +22,7 @@ namespace CrusaderDEHandicap.Data
         FoodWorkshops,
         RawResources,
         EquipmentWorkshops,
+        Housing,
     }
 
     internal static class ProductionStructures
@@ -51,6 +55,9 @@ namespace CrusaderDEHandicap.Data
             { eStructs.STRUCT_ARMOURERS_WORKSHOP,   ProductionGroup.EquipmentWorkshops },
             { eStructs.STRUCT_POLETURNERS_WORKSHOP, ProductionGroup.EquipmentWorkshops },
             { eStructs.STRUCT_TANNERS_WORKSHOP,     ProductionGroup.EquipmentWorkshops },
+
+            // --- Housing ---
+            { eStructs.STRUCT_HOVEL,                ProductionGroup.Housing },
         };
 
         internal static bool IsProduction(eStructs type) => _buildings.ContainsKey(type);

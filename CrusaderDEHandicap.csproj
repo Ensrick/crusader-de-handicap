@@ -119,6 +119,7 @@
     <Compile Include="Core\MissionGate.cs" />
     <Compile Include="Core\CostRestore.cs" />
     <Compile Include="Core\CostScaling.cs" />
+    <Compile Include="Core\OwnedCount.cs" />
     <Compile Include="Core\RegistrationBuilder.cs" />
     <Compile Include="Core\TomlEntries.cs" />
     <Compile Include="Core\SavedRecordSlot.cs" />

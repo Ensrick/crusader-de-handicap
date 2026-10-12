@@ -12,7 +12,7 @@ Each additional production building of the same type costs progressively more th
 
 **Formula:** `totalCost = baseCost × N ^ Exponent`
 
-Where N is the number of that building type you already own. The scaled cost is enforced natively by the game and shown correctly in the build panel. Costs scale back down when you demolish buildings. Scaling is set up when a map starts and when you load a single-player save, from the buildings you own at that moment.
+Where N is the number of that building type you already own. The scaled cost is enforced natively by the game and shown in the build panel: since 1.3.7 the panel shows the price of your next building right after each placement and demolition (up to 1.3.6 it kept showing the price you had just paid until your next placement; the amount charged was right). Costs scale back down when you demolish buildings. Scaling is set up when a map starts and when you load a single-player save, from the buildings you own at that moment.
 
 | N (buildings owned) | exp = 1.0 (linear) | exp = 1.5 | exp = 2.0 (quadratic) |
 |---------------------|--------------------|-----------|-----------------------|
@@ -21,7 +21,7 @@ Where N is the number of that building type you already own. The scaled cost is 
 | 3rd placement       | 3× base            | 5.2× base | 9× base               |
 | 4th placement       | 4× base            | 8× base   | 16× base              |
 
-Tracked building types: farms, food workshops, raw resource buildings, equipment workshops.
+Tracked building types: farms, food workshops, raw resource buildings, equipment workshops, and (since 1.3.7) the Hovel in its own Housing group (`HousingExponent`; if you set `GlobalExponent` above 0, hovels scale too unless you set `HousingExponent = 0`).
 
 **What it writes.** The mod changes a building's price only when the scaled price differs from the unscaled one: never for the first building of a type, never with an exponent of 0, and so never at the default settings. The unscaled price is the one in the game's price table when the mod first changes it in a mission, so a price that another mod set before then is the one that gets scaled. If another mod changes the price later, the mod scales from that new price at your next placement or demolition of that type. When a mission ends, the mod puts back only the prices it changed itself.
 

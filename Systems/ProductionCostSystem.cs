@@ -6,10 +6,16 @@
 //   1. Mission state (BuildMissionState, called by Systems/MissionLifecycle.cs at OnStartMap Post
 //      and after a single-player save load): for every tracked type the local player already owns
 //      (e.g., a loaded save), set the scaled cost of the next placement.
-//   2. OnBuildingSpawn (Post): N = count after placement; the next placement is number N+1, so its
-//      cost is unscaled * (N+1)^exp. The game enforces the cost and the build panel shows it.
+//   2. OnBuildingSpawn (Post): the game charges this placement AFTER the event, at the price then in
+//      the table, so the event sets the price of this placement: number N+1 where N is owned before it
+//      (the new building is still NeedsInit, not counted). Once the game has charged it (OnBuildStructure
+//      Post, or the next game tick for a building placed another way) the price of the next placement,
+//      N+2, is set, so the build panel shows it (since 1.3.7, Core/OwnedCount.cs; up to 1.3.6 the panel
+//      kept showing the price just paid until the next placement). Cost = unscaled * number^exp.
 //   3. OnBuildingBulldoze / OnBuildingDelete (Pre): read type/owner before deletion;
-//      M = count - 1 (after removal); the cost scales back down to unscaled * (M+1)^exp.
+//      M = count - 1 (after removal); the cost scales back down to unscaled * (M+1)^exp. The game's
+//      demolish raises Delete Pre (still IsAlive) and then Bulldoze Pre (already MarkedForDeletion):
+//      only a building that still counts is subtracted (since 1.3.7; up to 1.3.6 both subtracted one).
 //   4. OnUnloadMap (Pre): give back every cell the mod holds (Core/CostRestore.cs decides the value).
 //   5. OnStartMap (Pre), and OnLoadSave (Pre) through MissionLifecycle: if an earlier mission's
 //      cells were not given back (step 4 did not run or failed), give them back before anything
@@ -65,6 +71,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using R3;
+using SHCDESE.API;
 using SHCDESE.EventAPI;
 using SHCDESE.EventAPI.Buildings;
 using SHCDESE.Interop;
@@ -91,6 +98,11 @@ namespace CrusaderDEHandicap.Systems
         // Guards _cells (see THREADS in the header).
         private static readonly object _sync = new object();
 
+        // Placements whose next price is still to be set (row -> building id), under _sync; lock-free hint below.
+        private static readonly Dictionary<int, int> _pendingNext = new Dictionary<int, int>();
+        private static readonly List<KeyValuePair<int, int>> _pendingBuffer = new List<KeyValuePair<int, int>>(4);
+        private static volatile int _pendingCount;
+
         internal static void Initialize()
         {
             var types = new List<eStructs>(ProductionStructures.All);
@@ -115,6 +127,11 @@ namespace CrusaderDEHandicap.Systems
             BuildingR3EventHooks.OnBuildingSpawn.Observable.Subscribe(OnBuildingSpawn);
             BuildingR3EventHooks.OnBuildingBulldoze.Observable.Subscribe(OnBuildingBulldoze);
             BuildingR3EventHooks.OnBuildingDelete.Observable.Subscribe(OnBuildingDelete);
+            // The next price after a placement, once the game has charged it (since 1.3.7; Core/OwnedCount.cs).
+            BuildingR3EventHooks.OnBuildStructure.Observable
+                .Where(a => a.Phase == EventHookPhase.Post)
+                .Subscribe(_ => RefreshAfterPlacement());
+            GameTimeManagerAPI.Instance.OnTick += _ => RefreshAfterPlacement();
 
             Plugin.Logger.LogInfo("[ProductionCostSystem] Initialized.");
         }
@@ -186,6 +203,8 @@ namespace CrusaderDEHandicap.Systems
             lock (_sync)
             {
                 if (_cells == null) return;
+                _pendingNext.Clear(); // placements of the mission that ends
+                _pendingCount = 0;
                 int restored = 0;
                 for (int i = 0; i < _cells.Length; i++)
                 {
@@ -243,11 +262,50 @@ namespace CrusaderDEHandicap.Systems
                 int row;
                 if (!_row.TryGetValue(type, out row)) { if (dbg) Plugin.Logger.LogInfo($"[PCS-DBG]   Skip: {type} not tracked"); return; }
 
-                OnOwnedCountChanged(row, localId, 0, dbg);
+                int buildingId = (int)args.ReturnValue; // the new building (SE CreatePrefab docs, GameBuildingManagerAPI.cs:440-446)
+                if (buildingId <= 0) { if (dbg) Plugin.Logger.LogInfo($"[PCS-DBG]   Skip: {type} spawn returned {args.ReturnValue}"); return; }
+                // The game charges this placement after this event, at the price in the table now: set the price
+                // of this placement here, and the next one once it has charged (RefreshAfterPlacement).
+                if (OnOwnedCountChanged(row, localId, buildingId, CountMoment.ThisPlacement, dbg))
+                    lock (_sync)
+                    {
+                        _pendingNext[row] = buildingId;
+                        _pendingCount = _pendingNext.Count;
+                    }
             }
             catch (Exception ex)
             {
                 Plugin.Logger.LogError($"[ProductionCostSystem] OnBuildingSpawn error: {ex.Message}\n{ex.StackTrace}");
+            }
+        }
+
+        /// <summary>
+        /// After a placement has been charged: OnBuildStructure Post (the end of the player's placement function,
+        /// BulkBuildingDetours.cs:986-1015 at SE v2.14.1, also raised while paused) or, for a building placed
+        /// another way, the next game tick. Sets the price of the next placement of each type placed since.
+        /// </summary>
+        private static void RefreshAfterPlacement()
+        {
+            if (_pendingCount == 0) return; // steady state: one volatile read per tick
+            try
+            {
+                int localId = Plugin.PlayerApi.GetLocalPlayerId();
+                bool dbg = HandicapConfig.DebugLogging;
+                lock (_sync)
+                {
+                    _pendingBuffer.Clear();
+                    foreach (KeyValuePair<int, int> kv in _pendingNext) _pendingBuffer.Add(kv);
+                    _pendingNext.Clear();
+                    _pendingCount = 0;
+                }
+                for (int i = 0; i < _pendingBuffer.Count; i++)
+                    OnOwnedCountChanged(_pendingBuffer[i].Key, localId, _pendingBuffer[i].Value, CountMoment.AfterPlacement, dbg);
+                _pendingBuffer.Clear();
+            }
+            catch (Exception ex)
+            {
+                // Runs from SE's OnTick, which calls every subscriber in one try/catch: never let it escape.
+                Plugin.Logger.LogError($"[ProductionCostSystem] Next-price refresh error: {ex.Message}");
             }
         }
 
@@ -282,8 +340,8 @@ namespace CrusaderDEHandicap.Systems
                 if (!_row.TryGetValue(type, out row)) return;
 
                 if (dbg) Plugin.Logger.LogInfo($"[PCS-DBG] BuildingRemoval: {type} id={buildingId}");
-                // Pre phase: the building still counts. After removal there is one fewer.
-                OnOwnedCountChanged(row, localId, -1, dbg);
+                // Pre phase: one fewer after the removal, while the building still counts (Core/OwnedCount.cs).
+                OnOwnedCountChanged(row, localId, buildingId, CountMoment.Removal, dbg);
             }
             catch (Exception ex)
             {
@@ -291,12 +349,17 @@ namespace CrusaderDEHandicap.Systems
             }
         }
 
+        /// <summary>When a count is taken, relative to the building of the event (Core/OwnedCount.cs).</summary>
+        private enum CountMoment { ThisPlacement, AfterPlacement, Removal }
+
         /// <summary>
-        /// The local player's count of one tracked type changed: set the cost of the next placement.
-        /// At exponent 0 with no held cell this returns without counting or writing (the default config).
+        /// The local player's count of one tracked type changed: set the price the table must hold now (the
+        /// price of the placement being charged, or of the next placement). At exponent 0 with no held cell
+        /// this returns without counting or writing (the default config).
         /// </summary>
-        /// <param name="adjust">Added to the counted buildings: -1 in a removal's Pre phase.</param>
-        private static void OnOwnedCountChanged(int row, int localId, int adjust, bool dbg)
+        /// <param name="buildingId">The building placed or being removed.</param>
+        /// <returns>True when the type scales or holds cells (a next-price refresh is worth queueing).</returns>
+        private static bool OnOwnedCountChanged(int row, int localId, int buildingId, CountMoment moment, bool dbg)
         {
             eStructs type = _types[row];
             double exp = ProductionCostConfig.GetExponent(type);
@@ -306,11 +369,25 @@ namespace CrusaderDEHandicap.Systems
                 if (!scales && !RowHeldLocked(row))
                 {
                     if (dbg) Plugin.Logger.LogInfo($"[PCS-DBG]   {type}: exponent {exp:F2}, nothing held: no write");
-                    return;
+                    return false;
                 }
-                int owned = scales ? Math.Max(0, CountOwned(localId, type) + adjust) : 0;
-                if (dbg) Plugin.Logger.LogInfo($"[PCS-DBG]   {type}: owned after the change M={owned}, next placement N={owned + 1}");
+                int owned = 0;
+                if (scales)
+                {
+                    int counted = CountOwned(localId, type);
+                    AliveState state = StateOf(buildingId);
+                    bool eventOneCounted = state == AliveState.IsAlive;
+                    switch (moment)
+                    {
+                        case CountMoment.ThisPlacement: owned = OwnedCount.BeforePlacement(counted, eventOneCounted); break;
+                        case CountMoment.AfterPlacement: owned = OwnedCount.AfterPlacement(counted, eventOneCounted, state == AliveState.NeedsInit); break;
+                        default: owned = OwnedCount.AfterRemoval(counted, eventOneCounted); break;
+                    }
+                    if (dbg) Plugin.Logger.LogInfo($"[PCS-DBG]   {type} ({moment}): {counted} counted (IsAlive), building {buildingId} {state}");
+                }
+                if (dbg) Plugin.Logger.LogInfo($"[PCS-DBG]   {type}: owned M={owned}, price set for placement N={owned + 1}");
                 ApplyLocked(row, owned + 1, exp, dbg);
+                return true;
             }
         }
 
@@ -403,6 +480,20 @@ namespace CrusaderDEHandicap.Systems
                     count++;
             }
             return count;
+        }
+
+        /// <summary>
+        /// The state of the building of an event (CountOwned counts IsAlive only). A building just placed is
+        /// still NeedsInit inside OnBuildingSpawn Post; one being demolished is IsAlive at OnBuildingDelete Pre
+        /// and already MarkedForDeletion at the OnBuildingBulldoze Pre that follows (Core/OwnedCount.cs).
+        /// TryGetBuildingById exists with this signature from SE v2.8.0 to v2.14.1 (GameBuildingManagerAPI.cs).
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static unsafe AliveState StateOf(int buildingId)
+        {
+            GameBuilding* b;
+            if (buildingId <= 0 || !Plugin.BuildingApi.TryGetBuildingById(buildingId, out b) || b == null) return AliveState.None;
+            return b->r_AliveState;
         }
     }
 }

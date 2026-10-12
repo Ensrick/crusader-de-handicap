@@ -73,6 +73,7 @@ namespace CrusaderDEHandicap.Config
         private static ConfigEntry<double> _foodWorkshopsExponent;
         private static ConfigEntry<double> _rawResourcesExponent;
         private static ConfigEntry<double> _equipmentWorkshopsExponent;
+        private static ConfigEntry<double> _housingExponent;
 
         // Per-building overrides loaded from TOML. -1 = inherit group. Replaced as a whole by each
         // read (see AI AGENT NOTES).
@@ -116,6 +117,9 @@ namespace CrusaderDEHandicap.Config
 
             _equipmentWorkshopsExponent = cfg.Bind(section, "EquipmentWorkshopsExponent", -1.0,
                 "Exponent for Equipment Workshops group. -1 = inherit GlobalExponent.");
+
+            _housingExponent = cfg.Bind(section, "HousingExponent", -1.0,
+                "Exponent for Housing group (Hovel). -1 = inherit GlobalExponent.");
 
             if (!File.Exists(tomlPath))
             {
@@ -161,6 +165,7 @@ namespace CrusaderDEHandicap.Config
                 case ProductionGroup.FoodWorkshops:      return _foodWorkshopsExponent.Value;
                 case ProductionGroup.RawResources:       return _rawResourcesExponent.Value;
                 case ProductionGroup.EquipmentWorkshops: return _equipmentWorkshopsExponent.Value;
+                case ProductionGroup.Housing:            return _housingExponent.Value;
                 default:                                 return -1;
             }
         }
@@ -318,6 +323,7 @@ namespace CrusaderDEHandicap.Config
                 ("Food Workshops",      ProductionGroup.FoodWorkshops),
                 ("Raw Resources",       ProductionGroup.RawResources),
                 ("Equipment Workshops", ProductionGroup.EquipmentWorkshops),
+                ("Housing",             ProductionGroup.Housing),
             };
 
             foreach (var (label, group) in groups)

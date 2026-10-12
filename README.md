@@ -2,7 +2,7 @@
 
 Crusader DE Handicap is a difficulty mod for Stronghold Crusader: Definitive Edition that adds two optional economic handicap systems for the local human player. Army upkeep never bills AI lords; production cost scaling raises prices that AI lords pay too (see [AI lords pay the scaled price too](#ai-lords-pay-the-scaled-price-too)). It uses **BepInEx 5** alongside the **Stronghold Crusader DE Script Extender (SHCDE-SE)** as its API.
 
-Both systems are **disabled by default** — opt in by editing the config files.
+Both systems **do nothing until you set values for them**: production cost scaling until you set an exponent above 0, army upkeep until you give a unit type an `UpkeepPerMonth` above 0. Their master switches (`ProductionCostScalingEnabled` and `ArmyUpkeepEnabled` in `CrusaderDEHandicap_Settings.cfg`) are on by default; set one to `false` to turn that system off completely.
 
 ## Systems
 
@@ -51,6 +51,8 @@ Charges the player a flat gold cost per unit per month. Each unit type has indiv
 
 **Which units count.** A unit is registered, and its grace period starts, when it joins your army: the units you have when a map starts, troops you recruit at the barracks or a mercenary post (registered when their recruitment finishes, not when you click), and units the game creates directly on the map. Any of your upkeep units that is still unregistered at a month change (for example one that joined your army in a way the Script Extender does not report) is registered then. A unit that is killed or disbanded stops costing upkeep. Units of AI lords are never billed.
 
+**First bill.** The month a mission starts in is never billed: upkeep is first due when the next month begins (then grace period and billing interval apply as configured). Up to 1.3.4 the units you started with could be billed on the first day of a new map, depending on the month the previous map had ended in.
+
 **Saves.** Since 1.3.1 each unit's registration month and the last billed month are stored in your save (through the Script Extender's mod save data). When you load a single-player save, the units you had keep the months stored in the save (a save from an older version has none, so those units start their grace period at the load), and the month the save was made in is never billed a second time. Upkeep data the installed version cannot read (for example from a newer version) is not used and is kept unchanged in the save.
 
 `UpkeepPerMonth = 0` means "no fee" (the default). Each unit shows a `# Recruit cost: … gold` comment pulled from live game data — a handy reference for tuning upkeep — refreshed every time a map starts or a save is loaded.
@@ -86,7 +88,7 @@ Both are installed by drag-and-drop into the game directory.
 2. Download `Crusader DE Handicap.zip`.
 3. Extract and drag the `BepInEx` folder into your game directory, merging with the existing one.
 4. Launch the game — config files generate automatically in `BepInEx/config/CrusaderDEHandicap/`.
-5. Edit the config files to enable and tune each system.
+5. Edit the config files to set the values you want. Both systems do nothing until you do.
 
 ## Configuration
 
@@ -97,6 +99,8 @@ All config files are in `BepInEx/config/CrusaderDEHandicap/` and are generated o
 | `CrusaderDEHandicap_Settings.cfg` | Master switches, global/group exponents, debug logging |
 | `CrusaderDEHandicap_ProductionCosts.toml` | Per-building exponent overrides |
 | `CrusaderDEHandicap_Upkeep.toml` | Per-unit upkeep cost, grace period, billing interval |
+
+**When changes take effect.** `CrusaderDEHandicap_Settings.cfg` is read when the game starts: edit it with the game closed, or restart the game after editing it. The two `.toml` files are read again at every map start and save load, so edits to them apply from the next mission or loaded save.
 
 Your settings are always preserved. The two `.toml` files are re-written on each map start and save load to refresh the live `# Game base cost:` / `# Recruit cost:` comment lines, so edits to those comment lines won't stick — but your `Exponent` / `UpkeepPerMonth` values are kept. The `.cfg` is managed by BepInEx as usual.
 

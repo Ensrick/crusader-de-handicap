@@ -5,7 +5,17 @@
 //
 // Config folder: {GameDir}\BepInEx\config\CrusaderDEHandicap\
 // Files:
-//   CrusaderDEHandicap_Settings.cfg        — BepInEx real-time (master switches, group exponents)
+//   CrusaderDEHandicap_Settings.cfg        - BepInEx (master switches, group exponents, debug)
+//
+// WHEN SETTINGS APPLY (FWP-F-09): BepInEx reads the .cfg once, at game start. It does not watch the
+//   file (BepInEx.dll 5.4.23.5, the installed core, references no FileSystemWatcher), and this mod
+//   never calls ConfigFile.Reload, so edits to the file apply after a game restart. The code reads
+//   each entry's Value at use, so a change made in game through a configuration-manager plugin
+//   applies at once in code terms [not tested in game]: exponents from the next placement or
+//   removal, ArmyUpkeepEnabled from the next month change, DebugLogging at once; turning
+//   ProductionCostScalingEnabled off mid-mission leaves the prices already raised until the
+//   mission ends (building events return early; the unload restore puts them back). User docs
+//   promise only the restart behaviour. The TOML files are re-read at every mission-state build.
 //   CrusaderDEHandicap_ProductionCosts.toml — per-building exponent overrides
 //   CrusaderDEHandicap_Upkeep.toml          — per-unit upkeep values
 //
@@ -24,12 +34,12 @@ namespace CrusaderDEHandicap.Config
         private static ConfigEntry<bool> _upkeepEnabled;
         private static ConfigEntry<bool> _debugLogging;
 
-        /// <summary>Whether army upkeep billing is active. Reads live from BepInEx config.</summary>
+        /// <summary>Whether army upkeep billing is active (BepInEx config; see WHEN SETTINGS APPLY).</summary>
         internal static bool UpkeepEnabled => _upkeepEnabled.Value;
 
         /// <summary>
         /// When true, both systems emit verbose per-event logs covering every computation step.
-        /// Reads live from BepInEx config — toggle without restarting the game.
+        /// BepInEx config; see WHEN SETTINGS APPLY.
         /// </summary>
         internal static bool DebugLogging => _debugLogging.Value;
 

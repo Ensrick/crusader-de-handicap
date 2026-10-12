@@ -236,5 +236,75 @@ namespace CrusaderDEHandicap.Tests
             var unknown = new Registration { UnitId = 9, Month = 0, UnitType = Archer };
             Assert.Equal(BillAction.Rebase, UpkeepRules.Classify(unknown, 50, Unit(Archer, 50), Local, true));
         }
+
+        // --- Month clock (FWP-F-07) ---
+
+        private const uint April = 1200 * 12 + 4, May = April + 1, June = April + 2, July = April + 3;
+
+        [Fact]
+        public void AdvanceMonth_FirstDateOfAMission_IsTheBaseline_NotBilled()
+        {
+            uint last = 0;
+            Assert.False(UpkeepRules.AdvanceMonth(ref last, April));
+            Assert.Equal(April, last);
+        }
+
+        [Fact]
+        public void AdvanceMonth_NoDate_ChangesNothing()
+        {
+            uint last = 0;
+            Assert.False(UpkeepRules.AdvanceMonth(ref last, 0));
+            Assert.Equal(0u, last);
+            last = May;
+            Assert.False(UpkeepRules.AdvanceMonth(ref last, 0));
+            Assert.Equal(May, last);
+        }
+
+        [Fact]
+        public void AdvanceMonth_EachNewMonthBilledOnce()
+        {
+            uint last = April;
+            Assert.False(UpkeepRules.AdvanceMonth(ref last, April));
+            Assert.True(UpkeepRules.AdvanceMonth(ref last, May));
+            Assert.False(UpkeepRules.AdvanceMonth(ref last, May));
+            Assert.True(UpkeepRules.AdvanceMonth(ref last, June));
+            Assert.Equal(June, last);
+        }
+
+        [Fact]
+        public void AdvanceMonth_DayOneOfANewMap_NoChargeWhateverThePreviousMapWasAt()
+        {
+            // The F-07 scenario: the previous map ended in July, the new one starts in April. SE's
+            // month reactive reports 7 -> 4 at the first date update; the mission's first game tick
+            // (just before that update) already took April as the baseline.
+            uint last = 0;                                       // OnStartMap Pre cleared the clock
+            Assert.False(UpkeepRules.AdvanceMonth(ref last, April)); // first game tick
+            Assert.False(UpkeepRules.AdvanceMonth(ref last, April)); // reactive 7 -> 4: same month, no bill
+            Assert.True(UpkeepRules.AdvanceMonth(ref last, May));    // one month later: billed
+
+            // Paused start: the reactive change comes before any game tick.
+            last = 0;
+            Assert.False(UpkeepRules.AdvanceMonth(ref last, April)); // reactive 0 -> 4 (first map after launch)
+            Assert.False(UpkeepRules.AdvanceMonth(ref last, April)); // first game tick
+            Assert.True(UpkeepRules.AdvanceMonth(ref last, May));
+        }
+
+        [Fact]
+        public void AdvanceMonth_SaveSeed_ContinuesBilling()
+        {
+            uint last = May; // EndSaveLoad: the save's last billed month
+            Assert.False(UpkeepRules.AdvanceMonth(ref last, May));
+            Assert.True(UpkeepRules.AdvanceMonth(ref last, June));
+            last = May;      // saved after the month changed but before it was billed
+            Assert.True(UpkeepRules.AdvanceMonth(ref last, June));
+        }
+
+        [Fact]
+        public void AdvanceMonth_DateSetBack_IsBilled_AsBefore()
+        {
+            uint last = July;
+            Assert.True(UpkeepRules.AdvanceMonth(ref last, May));
+            Assert.Equal(May, last);
+        }
     }
 }

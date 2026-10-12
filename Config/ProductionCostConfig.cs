@@ -1,7 +1,8 @@
 // Config/ProductionCostConfig.cs
 //
 // PURPOSE: Manages production cost scaling configuration.
-//   - BepInEx CFG: master switch + global/group exponents (real-time)
+//   - BepInEx CFG: master switch + global/group exponents (read at game start; see
+//     Config/HandicapConfig.cs, WHEN SETTINGS APPLY)
 //   - TOML: per-building exponent overrides (loaded at launch; reloaded at each mission-state build)
 //
 // EXPONENT RESOLUTION (highest priority wins):

@@ -8,6 +8,7 @@
 //                    the monthly pass finds it unregistered.
 //   - Settle:        what a pending recruit, disband or spawn turns into once the game has finished it.
 //   - Classify:      what the monthly pass does with one registration.
+//   - AdvanceMonth:  is a month billed when the date is seen (the mission's first month never is).
 //
 // IDENTITY: a registration is keyed by the unit's GlobalId and remembers the unit's slot id
 //   (UnitId) and type. A unit only counts as the registered one while its slot still holds that
@@ -150,6 +151,28 @@ namespace CrusaderDEHandicap.Core
             if (record == null) return 0;
             uint m = record.LastBilledAbsMonth;
             return m != 0 && m <= currentMonth ? m : 0u;
+        }
+
+        /// <summary>
+        /// The month clock (since 1.3.5, FWP-F-07). <paramref name="lastBilled"/> is the month last
+        /// billed in this mission, 0 when the mission has no baseline yet. The first date seen in a
+        /// mission only becomes the baseline: the month a mission starts in is never billed. After
+        /// that each month other than the last billed one is billed once (a date that goes back, set
+        /// by a script, is billed too, as before).
+        /// </summary>
+        /// <param name="currentMonth">Absolute month now; 0 = no date (no map), which changes nothing.</param>
+        /// <returns>True when <paramref name="currentMonth"/> is billed now.</returns>
+        internal static bool AdvanceMonth(ref uint lastBilled, uint currentMonth)
+        {
+            if (currentMonth == 0) return false;
+            if (lastBilled == 0)
+            {
+                lastBilled = currentMonth; // baseline
+                return false;
+            }
+            if (currentMonth == lastBilled) return false;
+            lastBilled = currentMonth;
+            return true;
         }
 
         private static bool Usable(uint month, int savedType, int unitType, uint currentMonth) =>

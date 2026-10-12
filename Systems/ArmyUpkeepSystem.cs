@@ -19,6 +19,7 @@
 //      of the local player that has no registration (a recruitment path SE does not report, a
 //      settle that timed out, or the army of a just-loaded save), then, for each registration whose
 //      unit is still there, apply the grace period and billing interval and drain the total in one call.
+//      The month a mission starts in is never billed (month clock below).
 //   5. Saves: the registrations and the last billed month are written into the save through SE
 //      ModSaveDataAPI (record format in Core/UpkeepRecord.cs) and read back on load. A loaded
 //      record supplies the months of the units it names, the first time they are registered. At
@@ -66,6 +67,20 @@
 //     [unverified] here; the slot, owner and type checks in Core/UpkeepRules.cs keep a mismatch from
 //     inheriting a month. Units with GlobalId 0 are not registered until they have one.
 //
+// MONTH CLOCK (since 1.3.5, FWP-F-07; rule in Core/UpkeepRules.AdvanceMonth): _lastAbsMonth is
+//   the month last billed in this mission, 0 = no baseline yet. A new mission starts at 0; the
+//   first date seen then only becomes the baseline and is not billed. That date is read at the
+//   mission's first game tick, which SE raises just before the game's date update
+//   (BulkTimeDetours.cs:38-60, StrongholdFrameProvider.cs:101-105 at SE v2.14.1), or at the first
+//   month change SE reports, whichever comes first; both read the game's own date
+//   (GameTimeManagerAPI.cs:149, 157). Up to 1.3.4 the baseline was 0, and SE's
+//   CurrentMonthReactive is created once per process with value 0 and only reports changes
+//   (GameTimeManagerAPI.cs:84-86, 126-131; not reset per map): the first date update of a new map
+//   reported the previous map's last month changing to this map's month (always so on the first
+//   map after launch), and every starting unit was billed on day 1. A save load sets the baseline
+//   from the save instead (EndSaveLoad); inside the save-load window no baseline is taken from a
+//   tick, so a date from before the load never becomes it.
+//
 // MISSION BOUNDARIES (Core/SavedRecordSlot.cs): from OnLoadSave Pre (BeginSaveLoad, called by
 //   Systems/MissionLifecycle.cs) until the load is over is a save load; OnStartMap Pre / OnUnloadMap Pre inside it belong to the load. Outside it,
 //   OnStartMap Pre starts a new mission and OnUnloadMap Pre ends one; OnLoadMap Pre (a map file is
@@ -76,9 +91,9 @@
 // - Absolute month = year * 12 + month.
 // - Only the local human player is ever charged. Multiplayer (MultiplayerGuard): no registration,
 //   no billing and no save record in a multiplayer mission; every handler checks WritesAllowed.
-// - Steady state: OnTick is one volatile read when nothing is pending; unit events are O(1) with no
-//   allocation; the monthly pass is O(unit slots) with reused buffers. Per-unit log lines only
-//   with DebugLogging.
+// - Steady state: OnTick is three volatile reads when nothing is pending (pending units, load
+//   window, month baseline); unit events are O(1) with no allocation; the monthly pass is
+//   O(unit slots) with reused buffers. Per-unit log lines only with DebugLogging.
 // - Every registry access holds _sync (the simulation thread, map events and the save callback
 //   can each touch it). The monthly pass holds it for the whole pass (a few milliseconds at most).
 // - A single-player save load raises OnLoadSave, not OnStartMap (BulkMapLoaderDetours.cs:171-193
@@ -124,8 +139,12 @@ namespace CrusaderDEHandicap.Systems
         // An editor-map load is in progress (between our OnLoadSave Pre and Post handlers): its record is ignored.
         private static volatile bool _editorLoad;
 
-        // Last absolute month billed. 0 = not yet on this mission. Guarded by _sync.
+        // Last absolute month billed. 0 = no baseline yet on this mission (MONTH CLOCK). Guarded by
+        // _sync; set only through SetLastBilledLocked, which keeps _baselinePending in step.
         private static uint _lastAbsMonth;
+
+        // Lock-free hint for the tick fast path: _lastAbsMonth == 0, so the next tick takes the baseline.
+        private static volatile bool _baselinePending;
 
         // Reused buffers (under _sync).
         private static readonly List<int> _scanBuffer = new List<int>(1024);
@@ -215,7 +234,7 @@ namespace CrusaderDEHandicap.Systems
                 _saved.EndLoad();
                 uint lastBilled = UpkeepRules.ResolveLastBilled(_saved.Record, loadMonth);
                 uint seed = lastBilled != 0 ? lastBilled : loadMonth;
-                if (seed > _lastAbsMonth) _lastAbsMonth = seed;
+                if (seed > _lastAbsMonth) SetLastBilledLocked(seed);
                 SyncWindowFlagLocked();
             }
         }
@@ -231,6 +250,12 @@ namespace CrusaderDEHandicap.Systems
         }
 
         private static void SyncWindowFlagLocked() => _loadWindowOpen = _saved.InLoadWindow;
+
+        private static void SetLastBilledLocked(uint month)
+        {
+            _lastAbsMonth = month;
+            _baselinePending = month == 0;
+        }
 
         /// <param name="mapFileLoad">OnLoadMap Pre: a map file is loaded to play, always a new mission.</param>
         private static void OnMissionBoundary(bool mapFileLoad)
@@ -251,7 +276,7 @@ namespace CrusaderDEHandicap.Systems
             _registryCount = 0;
             _pending.Clear();
             _pendingCount = 0;
-            _lastAbsMonth = 0;
+            SetLastBilledLocked(0); // the next mission takes its own baseline
         }
 
         // --- Mission state ---
@@ -298,7 +323,7 @@ namespace CrusaderDEHandicap.Systems
                     if (hadRecord)
                     {
                         uint lastBilled = UpkeepRules.ResolveLastBilled(record, currentMonth);
-                        if (lastBilled > _lastAbsMonth) _lastAbsMonth = lastBilled;
+                        if (lastBilled > _lastAbsMonth) SetLastBilledLocked(lastBilled);
                         // The record stays unapplied: a unit the save names that no build could match
                         // yet (not alive, no GlobalId) gets its saved month from the first monthly
                         // pass, which marks the record applied.
@@ -405,20 +430,30 @@ namespace CrusaderDEHandicap.Systems
             }
         }
 
-        // --- Game tick: settle pending units, end the save-load window ---
+        // --- Game tick: month baseline, settle pending units, end the save-load window ---
 
         private static void OnGameTick(int tick)
         {
-            if (_pendingCount == 0 && !_loadWindowOpen) return; // steady state: nothing to do
+            if (_pendingCount == 0 && !_loadWindowOpen && !_baselinePending) return; // steady state: nothing to do
 
             try
             {
+                uint baseline = 0;
                 lock (_sync)
                 {
                     _saved.OnGameTick();
                     SyncWindowFlagLocked();
+                    if (_lastAbsMonth == 0 && !_saved.InLoadWindow)
+                    {
+                        // First tick of the mission: the date it is in becomes the month baseline
+                        // (MONTH CLOCK). SE raises OnTick just before the game's date update.
+                        UpkeepRules.AdvanceMonth(ref _lastAbsMonth, GetAbsoluteMonth()); // from 0: baseline only, never bills
+                        SetLastBilledLocked(_lastAbsMonth);
+                        baseline = _lastAbsMonth;
+                    }
                     if (_pending.Count > 0) SettlePendingLocked();
                 }
+                if (baseline != 0) LogBaseline(baseline, "first game tick");
             }
             catch (Exception ex)
             {
@@ -494,19 +529,37 @@ namespace CrusaderDEHandicap.Systems
             uint abs = GetAbsoluteMonth();
             if (abs == 0) return; // no map loaded yet
 
+            uint prev;
+            bool bill;
             lock (_sync)
             {
                 // A loaded save continues its own billing: the month it billed last is not billed again.
                 UpkeepRecord unapplied = _saved.Unapplied;
                 if (unapplied != null && _lastAbsMonth == 0)
-                    _lastAbsMonth = UpkeepRules.ResolveLastBilled(unapplied, abs);
+                    SetLastBilledLocked(UpkeepRules.ResolveLastBilled(unapplied, abs));
 
-                if (abs == _lastAbsMonth) return; // this month was already billed
-                if (HandicapConfig.DebugLogging) Plugin.Logger.LogInfo(
-                    $"[AUS-DBG] Month changed: year={GameTimeManagerAPI.Instance.GetCurrentYear()} month={month} abs={abs} (prev={_lastAbsMonth})");
-                _lastAbsMonth = abs;
+                // MONTH CLOCK: without a baseline yet (no game tick since the mission started), this
+                // first month seen becomes the baseline and is not billed.
+                prev = _lastAbsMonth;
+                bill = UpkeepRules.AdvanceMonth(ref _lastAbsMonth, abs);
+                SetLastBilledLocked(_lastAbsMonth);
             }
+            if (!bill)
+            {
+                if (prev == 0) LogBaseline(abs, "first month change");
+                return; // this month was already billed, or it is the baseline
+            }
+            if (HandicapConfig.DebugLogging) Plugin.Logger.LogInfo(
+                $"[AUS-DBG] Month changed: year={GameTimeManagerAPI.Instance.GetCurrentYear()} month={month} abs={abs} (prev={prev})");
             OnMonthTick(abs);
+        }
+
+        /// <summary>Once per mission, when the month clock starts (only with army upkeep on).</summary>
+        private static void LogBaseline(uint month, string source)
+        {
+            if (!HandicapConfig.UpkeepEnabled || !MultiplayerGuard.WritesAllowed) return;
+            Plugin.Logger.LogInfo(
+                $"[ArmyUpkeepSystem] Month clock started at absMonth={month} ({source}); upkeep is first billed when the next month begins.");
         }
 
         /// <summary>Absolute month counter = year * 12 + month. Avoids year-rollover issues.</summary>

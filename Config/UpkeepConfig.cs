@@ -203,7 +203,8 @@ namespace CrusaderDEHandicap.Config
             sb.AppendLine("#");
             sb.AppendLine("# UpkeepPerMonth     Flat gold cost per unit per billing tick. 0 = no fee (default).");
             sb.AppendLine("# MonthsBeforeUpkeep Grace period in months from when the unit was registered.");
-            sb.AppendLine("#                    Units that exist at map load are registered at that moment.");
+            sb.AppendLine("#                    Units that exist when a map starts are registered then;");
+            sb.AppendLine("#                    recruits are registered when their recruitment finishes.");
             sb.AppendLine("#                    0 = charged from the first billing tick after registration.");
             sb.AppendLine("# UpkeepPeriodMonths How many months between billing ticks.");
             sb.AppendLine("#                    1 = charge every month. 3 = charge every 3 months.");

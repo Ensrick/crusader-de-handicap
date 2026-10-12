@@ -43,6 +43,10 @@ Charges the player a flat gold cost per unit per month. Each unit type has indiv
 - **Grace period** — months before billing begins after recruitment
 - **Billing interval** — charge every N months after the grace period ends
 
+**Which units count.** A unit is registered, and its grace period starts, when it joins your army: the units you have when a map starts, troops you recruit at the barracks or a mercenary post (registered when their recruitment finishes, not when you click), and units the game creates directly on the map. Any of your upkeep units that is still unregistered at a month change (for example one that joined your army in a way the Script Extender does not report) is registered then. A unit that is killed or disbanded stops costing upkeep. Units of AI lords are never billed.
+
+**Saves.** Since 1.3.1 each unit's registration month and the last billed month are stored in your save (through the Script Extender's mod save data). After you load a single-player save, 1.3.1 registers the units you had at the first month change after the load, with the months stored in the save (a save from an older version has none, so those units start their grace period then), and the month the save was made in is never billed a second time. Upkeep data the installed version cannot read (for example from a newer version) is not used and is kept unchanged in the save.
+
 `UpkeepPerMonth = 0` means "no fee" (the default). Each unit shows a `# Recruit cost: … gold` comment pulled from live game data — a handy reference for tuning upkeep — refreshed every time a map loads.
 
 Configure via `CrusaderDEHandicap_Upkeep.toml`.

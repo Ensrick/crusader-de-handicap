@@ -13,6 +13,8 @@
     <FileAlignment>512</FileAlignment>
     <Deterministic>true</Deterministic>
     <RuntimeIdentifier>win</RuntimeIdentifier>
+    <!-- Systems\UnitProbe.cs reads SE's GameUnit fields through the slot pointer SE hands out. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <!-- ============================================================================================
        GAME REFERENCES, BUILD OUTPUT AND INSTALL
@@ -44,7 +46,6 @@
     <DefineConstants>DEBUG;TRACE</DefineConstants>
     <ErrorReport>prompt</ErrorReport>
     <WarningLevel>4</WarningLevel>
-    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
     <DebugType>pdbonly</DebugType>
@@ -117,6 +118,9 @@
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Core\MissionGate.cs" />
     <Compile Include="Core\CostRestore.cs" />
+    <Compile Include="Core\SavedRecordSlot.cs" />
+    <Compile Include="Core\UpkeepRecord.cs" />
+    <Compile Include="Core\UpkeepRules.cs" />
     <Compile Include="Data\ProductionStructures.cs" />
     <Compile Include="Data\UpkeepUnits.cs" />
     <Compile Include="Config\HandicapConfig.cs" />
@@ -126,6 +130,7 @@
     <Compile Include="Systems\ConfigRefreshSystem.cs" />
     <Compile Include="Systems\ProductionCostSystem.cs" />
     <Compile Include="Systems\ArmyUpkeepSystem.cs" />
+    <Compile Include="Systems\UnitProbe.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="app.config" />

@@ -222,6 +222,14 @@ try {
             $game.Kill()
             throw "A window of the game appeared on the user's desktop; the game was stopped at once: $($visible -join '; ')"
         }
+        # The Tweaker runner's check as well (MainWindowHandle looks at the caller's desktop, the user's when run in the foreground).
+        $main = Get-Process -Id $game.Pid -ErrorAction SilentlyContinue
+        if ($main -and $main.MainWindowHandle -ne [IntPtr]::Zero) {
+            $windowHits++
+            Set-Content -LiteralPath (Join-Path $run 'windows.txt') -Value ("MAIN WINDOW ON THE USER'S DESKTOP at $(Get-Date -Format o): handle $($main.MainWindowHandle) '$($main.MainWindowTitle)'") -Encoding utf8
+            $game.Kill()
+            throw "The game's main window appeared on the user's desktop; the game was stopped at once."
+        }
         foreach ($w in $game.WindowsOnPrivateDesktop()) { $privateWindows[$w] = $true }
         if ((Get-Date) -gt $deadline) { $game.Kill(); throw "Timed out after $TimeoutSeconds s; see $run" }
         # The driver writes its final result, then asks the game to quit; a batch-mode quit can take minutes

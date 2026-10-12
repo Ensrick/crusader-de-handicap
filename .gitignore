@@ -46,3 +46,6 @@ Thumbs.db
 # Local install backups and config backups written by scripts/ (never committed)
 .install-backups/
 .config-backups/
+
+# Windowless self-test evidence (scripts/test_headless.ps1)
+logs/

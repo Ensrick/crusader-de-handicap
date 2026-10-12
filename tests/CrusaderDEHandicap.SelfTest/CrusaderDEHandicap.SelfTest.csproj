@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <!-- ============================================================================================
+       TEST-ONLY BepInEx plugin: the windowless in-game self-test of Crusader DE Handicap.
+       It is NEVER shipped: scripts\test_headless.ps1 copies it into the game for one run and moves
+       it to BepInEx\plugins_archive afterwards. It has no compile-time reference to the Handicap
+       DLL (it reaches the Handicap's internals by reflection), so the same build tests any Handicap
+       version from 1.3.6 on.
+       Build: msbuild tests\CrusaderDEHandicap.SelfTest\CrusaderDEHandicap.SelfTest.csproj -restore /p:Configuration=Release
+       ============================================================================================ -->
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Release</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{5C1E7A11-3B4D-4E2A-9F60-7D2B8C4E1A93}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <RootNamespace>CrusaderDEHandicap.SelfTest</RootNamespace>
+    <AssemblyName>CrusaderDEHandicap.SelfTest</AssemblyName>
+    <TargetFrameworkVersion>v4.8.1</TargetFrameworkVersion>
+    <FileAlignment>512</FileAlignment>
+    <Deterministic>true</Deterministic>
+    <RuntimeIdentifier>win</RuntimeIdentifier>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\$(Configuration)\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <PropertyGroup>
+    <GameDir Condition=" '$(GameDir)' == '' ">C:\Program Files (x86)\Steam\steamapps\common\Stronghold Crusader Definitive Edition</GameDir>
+    <ShcdeseDir Condition=" '$(ShcdeseDir)' == '' ">$(GameDir)\BepInEx\plugins\000shcdese</ShcdeseDir>
+    <GameManagedDir>$(GameDir)\Stronghold Crusader Definitive Edition_Data\Managed</GameManagedDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="BepInEx"><HintPath>$(GameDir)\BepInEx\core\BepInEx.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="MonoMod.RuntimeDetour"><HintPath>$(GameDir)\BepInEx\core\MonoMod.RuntimeDetour.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="MonoMod.Utils"><HintPath>$(GameDir)\BepInEx\core\MonoMod.Utils.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="R3"><HintPath>$(ShcdeseDir)\R3.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="SHCDESE"><HintPath>$(ShcdeseDir)\SHCDESE.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="RedBird.X64"><HintPath>$(ShcdeseDir)\RedBird.X64.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="RedBird.Core"><HintPath>$(ShcdeseDir)\RedBird.Core.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="RedBird.Abstractions"><HintPath>$(ShcdeseDir)\RedBird.Abstractions.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="System.Memory"><HintPath>$(ShcdeseDir)\System.Memory.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="UnityEngine"><HintPath>$(GameManagedDir)\UnityEngine.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(GameManagedDir)\UnityEngine.CoreModule.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="Assembly-CSharp"><HintPath>$(GameManagedDir)\Assembly-CSharp.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="Noesis.NoesisGUI"><HintPath>$(GameManagedDir)\Noesis.NoesisGUI.dll</HintPath><Private>False</Private></Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="SelfTestPlugin.cs" />
+    <Compile Include="HeadlessSelfTest.cs" />
+    <Compile Include="HeadlessSelfTest.Costs.cs" />
+    <Compile Include="HeadlessSelfTest.Upkeep.cs" />
+  </ItemGroup>
+  <!-- Guard: the output folder must never be inside the game install. -->
+  <Target Name="RefuseOutputInsideGame" BeforeTargets="PrepareForBuild">
+    <PropertyGroup>
+      <_OutFull>$([System.IO.Path]::GetFullPath($([System.IO.Path]::Combine('$(MSBuildProjectDirectory)', '$(OutputPath)'))).ToUpperInvariant())</_OutFull>
+      <_GameFull>$([System.IO.Path]::GetFullPath('$(GameDir)').TrimEnd('\').ToUpperInvariant())\</_GameFull>
+    </PropertyGroup>
+    <Error Condition="$(_OutFull.StartsWith('$(_GameFull)'))" Text="OutputPath '$(OutputPath)' is inside the game folder." />
+  </Target>
+  <Target Name="ExcludeSeProvidedAssemblies" AfterTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <ReferenceCopyLocalPaths Remove="@(ReferenceCopyLocalPaths)" />
+    </ItemGroup>
+  </Target>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>

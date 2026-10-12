@@ -5,9 +5,29 @@ Development and release automation scripts.
 Ground rules for every script here:
 
 - Builds write to `bin\<Configuration>\` inside the repository, never into the game folder.
-- No script starts, stops or kills a process.
-- No script deletes or overwrites the game's config files (`BepInEx\config\CrusaderDEHandicap\`).
-- `install.ps1` is the only script that writes into the game folder, and only with `-Install`.
+- No script starts, stops or kills a process, except `test_headless.ps1`, which starts the game windowless and stops only the process tree it started.
+- No script deletes or overwrites the game's config files (`BepInEx\config\CrusaderDEHandicap\`), except `test_headless.ps1`, which writes test values for one run and puts every file back byte for byte afterwards.
+- `install.ps1` (only with `-Install`) and `test_headless.ps1` (for one run, under the game install lock) are the only scripts that write into the game folder.
+
+---
+
+## In-game self-test
+
+### `test_headless.ps1`
+**Windowless in-game test of a build, one whole cycle under the shared game install lock.**
+
+```powershell
+.\scripts\build.ps1
+msbuild tests\CrusaderDEHandicap.SelfTest\CrusaderDEHandicap.SelfTest.csproj -restore /p:Configuration=Release
+.\scripts\test_headless.ps1 -Session "<your session name>"
+.\scripts\test_headless.ps1 -Build "<folder of another build>" -LogBackupDir "<folder>"
+```
+
+- Refuses while the game is running, without Steam, with the BepInEx console on, with the Crusader DE Tweaker installed, or while another session holds the install lock (`shcde-byzantine-mod\tools\game_install\install_lock.py`; every game-folder change is recorded in its journal).
+- Moves the installed Handicap folder to `BepInEx\plugins_archive\CrusaderDEHandicap.live-<stamp>`, installs the build and the test-only driver plugin `tests\CrusaderDEHandicap.SelfTest` (never shipped), writes the test config values, and starts the game with `-batchmode -hc-selftest` on a private desktop inside a kill-on-close job (`HiddenDesktopProcess.cs`): no window of the game or of a child process can appear on your screen, and the runner also stops the run if one ever shows up there.
+- Afterwards, always: the test plugin folders go to `BepInEx\plugins_archive\*.bak.<stamp>`, your Handicap folder comes back, every config file is put back byte for byte, and the hashes are compared with the ones taken before.
+- What the driver checks (one real custom skirmish, a save and load into the run folder, a second mission) is listed at the top of `tests\CrusaderDEHandicap.SelfTest\HeadlessSelfTest.cs`.
+- Evidence: `logs\selftest-<stamp>\` (git-ignored): `overall.txt` (first line `OVERALL PASS` or `OVERALL FAIL`), `result.txt`, `LogOutput.log`, `unity.log`, the configs before and after.
 
 ---
 

@@ -1,0 +1,9 @@
+{
+    "GUID": "CrusaderDEHandicap.SelfTest",
+    "Author": "ensrick",
+    "Name": "Crusader DE Handicap self-test",
+    "Description": "Test-only driver of the Crusader DE Handicap windowless self-test (scripts/test_headless.ps1). Never shipped; installed for one run only.",
+    "Version": "1.0.0",
+    "Manifest": 1,
+    "NetworkMode": 0
+}

@@ -356,12 +356,8 @@ namespace CrusaderDEHandicap.Config
                 : "# Game base cost: " + string.Join(", ", parts);
         }
 
-        private static string FormatExponent(double v)
-        {
-            if (!double.IsInfinity(v) && !double.IsNaN(v) && v == Math.Floor(v))
-                return ((long)v).ToString(CultureInfo.InvariantCulture);
-            return v.ToString("0.###", CultureInfo.InvariantCulture);
-        }
+        // The value exactly as read, in valid TOML (Core/TomlEntries.cs, FormatNumber).
+        private static string FormatExponent(double v) => TomlEntries.FormatNumber(v);
 
         private static void WriteIfChanged(string path, string content)
         {

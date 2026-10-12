@@ -176,6 +176,40 @@ namespace CrusaderDEHandicap.Tests
             Assert.Equal("a list", TomlEntries.Show(new TomlArray()));
         }
 
+        [Theory]
+        [InlineData(-1.0, "-1")]
+        [InlineData(0.0, "0")]
+        [InlineData(2.0, "2")]
+        [InlineData(1.5, "1.5")]
+        [InlineData(1.235, "1.235")]   // what 1.1.0 to 1.3.3 wrote for 3 decimals: unchanged, no rewrite churn
+        [InlineData(0.0004, "0.0004")] // 1.3.3 wrote 0
+        [InlineData(double.NaN, "nan")]
+        [InlineData(double.PositiveInfinity, "inf")]
+        [InlineData(double.NegativeInfinity, "-inf")]
+        public void FormatNumber_WritesValidToml(double v, string expected)
+        {
+            Assert.Equal(expected, TomlEntries.FormatNumber(v));
+        }
+
+        [Theory]
+        [InlineData(-1.0)]
+        [InlineData(1.5)]
+        [InlineData(0.0004)]
+        [InlineData(1.0 / 3.0)]
+        [InlineData(1e20)]
+        [InlineData(1e-7)]
+        [InlineData(123456.789)]
+        [InlineData(double.NaN)]
+        [InlineData(double.PositiveInfinity)]
+        public void FormatNumber_ReadsBackAsTheSameValue(double v)
+        {
+            List<TomlEntry> entries = TomlEntries.Read("[STRUCT_MILL]\nExponent = " + TomlEntries.FormatNumber(v) + "\n");
+            Assert.NotNull(entries[0].Model);
+            double back;
+            Assert.True(TomlEntries.TryGetNumber(Values(entries[0], "STRUCT_MILL")["Exponent"], out back));
+            Assert.Equal(v, back);
+        }
+
         // --- Problems are logged once ---
 
         [Fact]

@@ -15,6 +15,7 @@
        - **Each problem is logged once** in `BepInEx/LogOutput.log` as a warning with the file name, line and entry, followed by one line saying the file is left as it is. The same problem is not logged again at every map start; after you fix the file, a new mistake is logged again.
        - `true` and `false` are now mistakes where a number belongs (they used to count as 1 and 0). Quoted numbers (`"5"`) are still read, and whole-number settings still accept a decimal value and round it, as before.
        - The settings read from the files are now swapped in as a whole, so a map start reading the files never overlaps a building placement or month change reading them half-updated.
+       - Exponents are written back exactly as read: up to 1.3.3 a value was rounded to 3 decimals when the file was rewritten (0.0004 became 0, a flat exponent), and `nan` or `inf` came out as text that TOML cannot read, which then broke the file.
        - The generated `.toml` headers say that a file with a mistake is left as it is (each file is rewritten once at the next map start to add these two comment lines; your values are kept).
        - Unit tests for reading entry by entry (a syntax error, an unclosed string, a broken header, line numbers, value checks, logging once).
 

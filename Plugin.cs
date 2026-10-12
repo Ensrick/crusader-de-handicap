@@ -10,7 +10,9 @@
 // - Plugin GUID "CrusaderDEHandicap" MUST match folder name in BepInEx/plugins/
 // - Hard dependency on SHCDE-SE, soft dependency on CrusaderDETweaker (load order only)
 // - All API access goes through static properties on this class
-// - Systems subscribe to SE events inside their own Initialize() calls
+// - Systems subscribe to SE events inside their own Initialize() calls; the mission state itself
+//   (cost scaling, upkeep registrations, config comments) is built by Systems/MissionLifecycle.cs
+//   at map start and after a single-player save load
 // - Multiplayer: the mod changes nothing in a multiplayer game (Systems/MultiplayerGuard.cs).
 //   info.json declares NetworkMode 0 (client-side) for that reason; switch to 1 only together
 //   with real multiplayer support.
@@ -31,7 +33,7 @@ namespace CrusaderDEHandicap
     {
         internal const string Guid    = "CrusaderDEHandicap";
         internal const string Name    = "Crusader DE Handicap";
-        internal const string Version = "1.3.1"; // must match info.json "Version"
+        internal const string Version = "1.3.2"; // must match info.json "Version"
     }
 
     [BepInPlugin(PluginInfo.Guid, PluginInfo.Name, PluginInfo.Version)]
@@ -77,14 +79,16 @@ namespace CrusaderDEHandicap
 
                 HandicapConfig.Initialize();
                 // MultiplayerGuard first: it decides single-player vs multiplayer at OnStartMap
-                // Pre, before any system handler can write.
+                // Pre, OnLoadSave Post and OnPostLoad, before any system handler can write.
                 MultiplayerGuard.Initialize();
-                // ConfigRefreshSystem must init BEFORE ProductionCostSystem so its OnStartMap
-                // handler runs first and reads building costs at their true base value
-                // (before ProductionCostSystem applies scaled costs).
                 ConfigRefreshSystem.Initialize();
                 ProductionCostSystem.Initialize();
                 ArmyUpkeepSystem.Initialize();
+                // MissionLifecycle LAST: its OnStartMap Post build must run after MultiplayerGuard's
+                // decision for the same event (R3 notifies in subscription order). On a save load it
+                // calls every step itself, in order: decision, upkeep bookkeeping, RestoreLeftovers,
+                // config refresh (true base costs), then the cost and upkeep builds.
+                MissionLifecycle.Initialize();
 
                 _isInitialized = true;
                 Logger.LogInfo("CrusaderDEHandicap initialized successfully.");

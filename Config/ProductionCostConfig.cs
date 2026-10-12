@@ -19,7 +19,7 @@
 //   data every time a map loads (see RefreshFromGame, driven by ConfigRefreshSystem).
 //   Game APIs MUST NOT be called during Initialize() (LibraryLoaded time) — that causes
 //   a native ACCESS_VIOLATION because no game session exists yet. All cost reads are
-//   therefore deferred to OnStartMap.
+//   therefore deferred to a mission-state build (map start or save load).
 //
 // AI AGENT NOTES:
 // - GetExponent() is the single entry point for resolving the effective exponent.
@@ -141,12 +141,12 @@ namespace CrusaderDEHandicap.Config
             }
         }
 
-        // --- Live refresh (called from ConfigRefreshSystem at OnStartMap) ---
+        // --- Live refresh (called from ConfigRefreshSystem at each mission-state build) ---
 
         /// <summary>
         /// Re-reads user values from disk (preserving any edits), then rewrites the TOML
         /// with fresh "# Game base cost:" comments from live game data. Writes only if the
-        /// content changed. MUST be called when game APIs are safe (OnStartMap), and BEFORE
+        /// content changed. MUST be called when game APIs are safe (a mission-state build), and BEFORE
         /// ProductionCostSystem applies its scaled costs, so base costs read clean.
         /// </summary>
         internal static void RefreshFromGame(Func<eStructs, BaseCostSnapshot> costProvider)

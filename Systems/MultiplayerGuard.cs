@@ -16,7 +16,11 @@
 // HOW (one decision per mission):
 //   Decided at OnStartMap Pre (the first event of a new game or of a multiplayer save load,
 //   raised on every peer) and at OnLoadSave Post (a single-player save load, which raises no
-//   OnStartMap). The mission is multiplayer if ANY of these Script Extender (SE v2.14.1)
+//   OnStartMap). After a save load it is confirmed at OnPostLoad Post with FromSaveGame (SE 2.9.0+,
+//   EditorDirector_Hooks.cs:14-26), without a reset: an undecided mission is decided there, a
+//   decided one can only turn multiplayer. The two save-load steps are called by
+//   Systems/MissionLifecycle.cs (OnSaveLoaded, ConfirmAfterSaveLoad) right before it builds the
+//   mission state. The mission is multiplayer if ANY of these Script Extender (SE v2.14.1)
 //   sources says so (MissionGate.DecideMultiplayer):
 //   1. The game roster: GameNetworkAPI.GetPlayers() (GameNetworkAPI.cs:1077-1083) returns the
 //      game's member list. In the game's managed start code, a new multiplayer game and a
@@ -49,9 +53,11 @@
 // - Save-load ordering: SE raises OnLoadSave Pre, calls the game's DLL_LoadSaveGame, then raises
 //   OnLoadSave Post (BulkMapLoaderDetours.cs:178-185). That the game's unload of the previous
 //   map (OnUnloadMap) happens inside DLL_LoadSaveGame, so before Post and not after it, is
-//   [unverified]: no log of a single-player save load has been read yet. If it were wrong, the
-//   decision made at Post would be cleared and the mission would stay Undecided (fail closed,
-//   mod inactive). The "Map unload" log line shows the real order; FWP-P3-H3 depends on it.
+//   [unverified]: no log of a single-player save load has been read yet. If the unload came after
+//   Post, the decision made there would be cleared; the OnPostLoad decision (Unity post-loading,
+//   after the native load) restores it, and Systems/MissionLifecycle.cs builds the mission state
+//   again at that point when the unload has cleared it. Without OnPostLoad (SE before 2.9.0) the mission would stay
+//   Undecided (fail closed, mod inactive). The "Map unload" log line shows the real order.
 // - WritesAllowed is O(1) and allocation-free; it runs on the simulation thread.
 //
 using System;
@@ -97,12 +103,11 @@ namespace CrusaderDEHandicap.Systems
         internal static void Initialize()
         {
             MapLoaderR3EventHooks.OnStartMap.Observable.Subscribe(OnStartMap);
-            MapLoaderR3EventHooks.OnLoadSave.Observable
-                .Where(a => a.Phase == EventHookPhase.Post && !a.LoadingEditorMap)
-                .Subscribe(_ => OnSaveLoaded());
             MapLoaderR3EventHooks.OnUnloadMap.Observable
                 .Where(a => a.Phase == EventHookPhase.Pre)
                 .Subscribe(_ => OnUnloadMap());
+            // OnLoadSave Post and OnPostLoad: Systems/MissionLifecycle.cs calls OnSaveLoaded and
+            // ConfirmAfterSaveLoad, so the decision always comes right before its build.
 
             Plugin.Logger.LogInfo("[Multiplayer] Initialized: inactive in multiplayer games, decided once per mission.");
         }
@@ -129,10 +134,23 @@ namespace CrusaderDEHandicap.Systems
             Decide(args.bMultiplayerSave != 0);
         }
 
-        private static void OnSaveLoaded()
+        /// <summary>OnLoadSave Post (not an editor map): a single-player save load starts a new mission.</summary>
+        internal static void OnSaveLoaded()
         {
             _gate.Reset();
             Decide(false); // DLL_LoadSaveGame carries no multiplayer-save flag; roster and SE flag decide
+        }
+
+        /// <summary>
+        /// OnPostLoad Post of a save: decides an undecided mission (for example after an unload that
+        /// came after OnLoadSave Post); a decided one can only turn multiplayer (no reset).
+        /// </summary>
+        /// <returns>True when a single-player decision turned multiplayer here (the caller puts back what was written).</returns>
+        internal static bool ConfirmAfterSaveLoad()
+        {
+            bool wasSingle = _gate.WritesAllowed;
+            Decide(false);
+            return wasSingle && _gate.IsMultiplayer;
         }
 
         private static void Decide(bool multiplayerSave)

@@ -12,7 +12,7 @@ Each additional production building of the same type costs progressively more th
 
 **Formula:** `totalCost = baseCost × N ^ Exponent`
 
-Where N is the number of that building type you already own. The scaled cost is enforced natively by the game and shown correctly in the build panel. Costs scale back down when you demolish buildings.
+Where N is the number of that building type you already own. The scaled cost is enforced natively by the game and shown correctly in the build panel. Costs scale back down when you demolish buildings. Scaling is set up when a map starts and when you load a single-player save, from the buildings you own at that moment.
 
 | N (buildings owned) | exp = 1.0 (linear) | exp = 1.5 | exp = 2.0 (quadratic) |
 |---------------------|--------------------|-----------|-----------------------|
@@ -33,7 +33,7 @@ Configure via `CrusaderDEHandicap_Settings.cfg` (global and per-group exponents)
 | `0`   | Flat: this building never scales (always its base cost) |
 | `> 0` | Pin this building to that exponent (`1` = linear, `2` = quadratic) |
 
-Each building also shows a `# Game base cost:` comment pulled from live game data, refreshed every time a map loads.
+Each building also shows a `# Game base cost:` comment pulled from live game data, refreshed every time a map starts or a save is loaded.
 
 ### Army Upkeep
 
@@ -45,9 +45,9 @@ Charges the player a flat gold cost per unit per month. Each unit type has indiv
 
 **Which units count.** A unit is registered, and its grace period starts, when it joins your army: the units you have when a map starts, troops you recruit at the barracks or a mercenary post (registered when their recruitment finishes, not when you click), and units the game creates directly on the map. Any of your upkeep units that is still unregistered at a month change (for example one that joined your army in a way the Script Extender does not report) is registered then. A unit that is killed or disbanded stops costing upkeep. Units of AI lords are never billed.
 
-**Saves.** Since 1.3.1 each unit's registration month and the last billed month are stored in your save (through the Script Extender's mod save data). After you load a single-player save, 1.3.1 registers the units you had at the first month change after the load, with the months stored in the save (a save from an older version has none, so those units start their grace period then), and the month the save was made in is never billed a second time. Upkeep data the installed version cannot read (for example from a newer version) is not used and is kept unchanged in the save.
+**Saves.** Since 1.3.1 each unit's registration month and the last billed month are stored in your save (through the Script Extender's mod save data). When you load a single-player save, the units you had keep the months stored in the save (a save from an older version has none, so those units start their grace period at the load), and the month the save was made in is never billed a second time. Upkeep data the installed version cannot read (for example from a newer version) is not used and is kept unchanged in the save.
 
-`UpkeepPerMonth = 0` means "no fee" (the default). Each unit shows a `# Recruit cost: … gold` comment pulled from live game data — a handy reference for tuning upkeep — refreshed every time a map loads.
+`UpkeepPerMonth = 0` means "no fee" (the default). Each unit shows a `# Recruit cost: … gold` comment pulled from live game data — a handy reference for tuning upkeep — refreshed every time a map starts or a save is loaded.
 
 Configure via `CrusaderDEHandicap_Upkeep.toml`.
 
@@ -92,7 +92,7 @@ All config files are in `BepInEx/config/CrusaderDEHandicap/` and are generated o
 | `CrusaderDEHandicap_ProductionCosts.toml` | Per-building exponent overrides |
 | `CrusaderDEHandicap_Upkeep.toml` | Per-unit upkeep cost, grace period, billing interval |
 
-Your settings are always preserved. The two `.toml` files are re-written on each map load to refresh the live `# Game base cost:` / `# Recruit cost:` comment lines, so edits to those comment lines won't stick — but your `Exponent` / `UpkeepPerMonth` values are kept. The `.cfg` is managed by BepInEx as usual.
+Your settings are always preserved. The two `.toml` files are re-written on each map start and save load to refresh the live `# Game base cost:` / `# Recruit cost:` comment lines, so edits to those comment lines won't stick — but your `Exponent` / `UpkeepPerMonth` values are kept. The `.cfg` is managed by BepInEx as usual.
 
 ## Authors and Acknowledgments
 

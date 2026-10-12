@@ -14,7 +14,7 @@
 //   The "# Recruit cost:" line under each unit is refreshed from live game data every time
 //   a map loads (see RefreshFromGame, driven by ConfigRefreshSystem). Game APIs MUST NOT be
 //   called during Initialize() (LibraryLoaded time) — that causes a native ACCESS_VIOLATION
-//   because no game session exists yet. All cost reads are deferred to OnStartMap.
+//   because no game session exists yet. All cost reads are deferred to a mission-state build (map start or save load).
 //
 // AI AGENT NOTES:
 // - Get* methods return safe defaults (0 for costs, 1 for period) for unknown unit types.
@@ -123,12 +123,12 @@ namespace CrusaderDEHandicap.Config
             }
         }
 
-        // --- Live refresh (called from ConfigRefreshSystem at OnStartMap) ---
+        // --- Live refresh (called from ConfigRefreshSystem at each mission-state build) ---
 
         /// <summary>
         /// Re-reads user values from disk (preserving any edits), then rewrites the TOML with
         /// fresh "# Recruit cost:" comments from live game data. Writes only if the content
-        /// changed. MUST be called when game APIs are safe (OnStartMap).
+        /// changed. MUST be called when game APIs are safe (a mission-state build).
         /// </summary>
         internal static void RefreshFromGame(Func<eChimps, int> recruitGoldProvider)
         {

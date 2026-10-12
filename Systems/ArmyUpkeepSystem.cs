@@ -3,9 +3,10 @@
 // PURPOSE: Drains gold from the local human player on a configurable schedule as army upkeep.
 //
 // HOW IT WORKS:
-//   1. Mission start (OnStartMap Post): register every alive upkeep unit of the local player. A
-//      registration is keyed by the unit's GlobalId and holds its slot id, type and the absolute
-//      month it was registered (BuildMissionState).
+//   1. Mission state (BuildMissionState, called by Systems/MissionLifecycle.cs at OnStartMap Post
+//      and after a single-player save load): register every alive upkeep unit of the local player.
+//      A registration is keyed by the unit's GlobalId and holds its slot id, type and the absolute
+//      month it was registered (Core/RegistrationBuilder.cs).
 //   2. Recruits: barracks and mercenary-post recruitment does not create a unit; the game turns an
 //      existing peasant slot into the soldier over several updates. SE raises OnUnitTransition once,
 //      at the purchase, before that happens. The unit is queued and registered on the game tick at
@@ -59,14 +60,14 @@
 //     caller in v2.14.1, so this mod clears its own state.
 //   - OnPostLoad (Post, FromSaveGame) is raised after Unity's post-loading of a save
 //     (ManagedHooks/EditorDirector_Hooks.cs:14-26, EventAPI/MapLoaderR3EventHooks.cs:39-44); it
-//     exists since SE 2.9.0, so its subscription is optional here (the SE floor is 2.8.0).
+//     exists since SE 2.9.0, so MissionLifecycle subscribes to it optionally (the SE floor is 2.8.0).
 //   - GlobalId: SE keys its own per-unit save data (GameMetadataManagerAPI.cs:49-53) by r_GlobalId.
 //     That a GlobalId is unique per unit and survives a save/load is relied on there but is
 //     [unverified] here; the slot, owner and type checks in Core/UpkeepRules.cs keep a mismatch from
 //     inheriting a month. Units with GlobalId 0 are not registered until they have one.
 //
-// MISSION BOUNDARIES (Core/SavedRecordSlot.cs): our OnLoadSave Pre handler until the load is over
-//   is a save load; OnStartMap Pre / OnUnloadMap Pre inside it belong to the load. Outside it,
+// MISSION BOUNDARIES (Core/SavedRecordSlot.cs): from OnLoadSave Pre (BeginSaveLoad, called by
+//   Systems/MissionLifecycle.cs) until the load is over is a save load; OnStartMap Pre / OnUnloadMap Pre inside it belong to the load. Outside it,
 //   OnStartMap Pre starts a new mission and OnUnloadMap Pre ends one; OnLoadMap Pre (a map file is
 //   loaded to play) always starts a new mission. A new mission clears the registrations, the
 //   pending queue, the billed month and the save record.
@@ -80,13 +81,12 @@
 //   with DebugLogging.
 // - Every registry access holds _sync (the simulation thread, map events and the save callback
 //   can each touch it). The monthly pass holds it for the whole pass (a few milliseconds at most).
-// - Version 1.3.1 builds no state when a single-player save is loaded (SE raises OnLoadSave, not
-//   OnStartMap, there: BulkMapLoaderDetours.cs:171-193 vs :239-339): the loaded army is
-//   registered, with the save's months, by the first monthly pass after the load.
+// - A single-player save load raises OnLoadSave, not OnStartMap (BulkMapLoaderDetours.cs:171-193
+//   vs :239-339); MissionLifecycle builds the state there (since 1.3.2). The monthly pass still
+//   registers, with the save's months, anything a build could not (fallback, and SE before 2.9.0).
 //
 using System;
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
 using R3;
 using SHCDESE.API;
 using SHCDESE.API.Components.SaveData;
@@ -109,7 +109,7 @@ namespace CrusaderDEHandicap.Systems
 
         // GlobalId -> registration. Guarded by _sync. GlobalId 0 is never a key.
         private static readonly Dictionary<int, Registration> _registry = new Dictionary<int, Registration>(256);
-        private static readonly Dictionary<int, Registration> _buildScratch = new Dictionary<int, Registration>(256);
+        private static readonly RegistrationBuilder _builder = new RegistrationBuilder(new Dictionary<int, Registration>(256));
 
         // Unit events waiting for the game to finish them, in the order they were raised. Guarded by _sync.
         private static readonly List<PendingUnit> _pending = new List<PendingUnit>(64);
@@ -135,8 +135,9 @@ namespace CrusaderDEHandicap.Systems
 
         internal static void Initialize()
         {
-            // Mission boundaries and the save-load window (see the header).
-            MapLoaderR3EventHooks.OnLoadSave.Observable.Subscribe(OnLoadSave);
+            // Mission boundaries and the save-load window (see the header). The save-load steps
+            // (BeginSaveLoad, EndSaveLoad, EndSaveLoadWindow, OnEditorMapLoad) are called by
+            // Systems/MissionLifecycle.cs, which owns the OnLoadSave and OnPostLoad subscriptions.
             MapLoaderR3EventHooks.OnStartMap.Observable
                 .Where(a => a.Phase == EventHookPhase.Pre)
                 .Subscribe(_ => OnMissionBoundary(false));
@@ -146,17 +147,8 @@ namespace CrusaderDEHandicap.Systems
             MapLoaderR3EventHooks.OnLoadMap.Observable
                 .Where(a => a.Phase == EventHookPhase.Pre)
                 .Subscribe(_ => OnMissionBoundary(true));
-            try { SubscribeSavePostLoad(); }
-            catch (Exception ex)
-            {
-                Plugin.Logger.LogInfo(
-                    $"[ArmyUpkeepSystem] SE OnPostLoad is not available ({ex.GetType().Name}; needs SE 2.9.0): a save load ends at the first game tick.");
-            }
 
-            // Mission start: OnStartMap Post (the map, the local player and its units exist).
-            MapLoaderR3EventHooks.OnStartMap.Observable
-                .Where(a => a.Phase == EventHookPhase.Post)
-                .Subscribe(_ => BuildMissionState("map start"));
+            // The mission state itself is built by Systems/MissionLifecycle.cs (BuildMissionState).
 
             UnitR3EventHooks.OnUnitTransition.Observable.Subscribe(OnUnitTransition);
             UnitR3EventHooks.OnUnitCreate.Observable.Subscribe(OnUnitCreate);
@@ -179,53 +171,57 @@ namespace CrusaderDEHandicap.Systems
             Plugin.Logger.LogInfo("[ArmyUpkeepSystem] Initialized.");
         }
 
-        /// <summary>Kept apart so a missing OnPostLoad (SE before 2.9.0) fails here, inside the caller's try.</summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void SubscribeSavePostLoad()
-        {
-            MapLoaderR3EventHooks.OnPostLoad.Observable
-                .Where(a => a.Phase == EventHookPhase.Post && a.FromSaveGame)
-                .Subscribe(_ => OnSavePostLoaded());
-        }
-
         // --- Mission boundaries ---
 
-        private static void OnLoadSave(LoadSaveGameEventArgs args)
+        /// <summary>
+        /// OnLoadSave of a map opened in the editor (Pre: true, Post: false): not a mission, so its
+        /// record is never kept. SE delivers the Pre-phase record before this call, so it is
+        /// discarded here; the Post-phase delivery is ignored while the flag is set.
+        /// </summary>
+        internal static void OnEditorMapLoad(bool pre)
         {
-            if (args.LoadingEditorMap)
-            {
-                // A map loaded into the editor is not a mission: never keep its record. SE delivers
-                // the Pre-phase record before this handler, so it is discarded here.
-                _editorLoad = args.Phase == EventHookPhase.Pre;
-                lock (_sync)
-                    if (!_saved.InLoadWindow) _saved.Discard();
-                return;
-            }
+            _editorLoad = pre;
+            lock (_sync)
+                if (!_saved.InLoadWindow) _saved.Discard();
+        }
 
-            uint loadMonth = args.Phase == EventHookPhase.Post ? GetAbsoluteMonth() : 0u; // the save's date, once loaded
+        /// <summary>OnLoadSave Pre: the running mission ends; the save's record (delivered just before) is kept.</summary>
+        internal static void BeginSaveLoad()
+        {
             lock (_sync)
             {
-                if (args.Phase == EventHookPhase.Pre)
-                {
-                    // The previous mission ends here; the save's record (normally delivered just
-                    // before this handler) is kept for the mission being loaded.
-                    ClearMissionStateLocked();
-                    _saved.BeginLoad();
-                }
-                else
-                {
-                    _saved.EndLoad();
-                    // Never bill the month in progress at the save again: the save's last billed
-                    // month when it has one, else the month the save was made in.
-                    uint lastBilled = UpkeepRules.ResolveLastBilled(_saved.Record, loadMonth);
-                    uint seed = lastBilled != 0 ? lastBilled : loadMonth;
-                    if (seed > _lastAbsMonth) _lastAbsMonth = seed;
-                }
+                ClearMissionStateLocked();
+                _saved.BeginLoad();
                 SyncWindowFlagLocked();
             }
         }
 
-        private static void OnSavePostLoaded()
+        /// <summary>
+        /// OnLoadSave Post, before the mission state is built: closes the record bookkeeping of this
+        /// load and makes sure the month in progress at the save is never billed again (the save's
+        /// last billed month when it has one, else the month the save was made in).
+        /// </summary>
+        internal static void EndSaveLoad()
+        {
+            uint loadMonth;
+            try { loadMonth = GetAbsoluteMonth(); } // the save's date, now that it is loaded
+            catch (Exception ex)
+            {
+                loadMonth = 0; // the bookkeeping below must run anyway
+                Plugin.Logger.LogError($"[ArmyUpkeepSystem] EndSaveLoad: date unreadable ({ex.Message}).");
+            }
+            lock (_sync)
+            {
+                _saved.EndLoad();
+                uint lastBilled = UpkeepRules.ResolveLastBilled(_saved.Record, loadMonth);
+                uint seed = lastBilled != 0 ? lastBilled : loadMonth;
+                if (seed > _lastAbsMonth) _lastAbsMonth = seed;
+                SyncWindowFlagLocked();
+            }
+        }
+
+        /// <summary>OnPostLoad of the save: the load is over (the first game tick would also end it).</summary>
+        internal static void EndSaveLoadWindow()
         {
             lock (_sync)
             {
@@ -262,9 +258,10 @@ namespace CrusaderDEHandicap.Systems
 
         /// <summary>
         /// Registers every alive upkeep unit of the local player: at the loaded save's month for the
-        /// same unit, else at an earlier build's month (same save load), else at the current month.
-        /// A unit in a transient state keeps the registration it has. Idempotent: building again in
-        /// the same mission gives the same registrations.
+        /// same unit, else at an earlier build's month (same mission), else at the current month; a
+        /// unit in a transient state keeps the registration it has (Core/RegistrationBuilder.cs).
+        /// Idempotent: building again in the same mission gives the same registrations.
+        /// Called by Systems/MissionLifecycle.cs.
         /// </summary>
         internal static void BuildMissionState(string trigger)
         {
@@ -277,65 +274,39 @@ namespace CrusaderDEHandicap.Systems
                 if (Plugin.PlayerApi.IsAIPlayer(localId)) return;
 
                 uint currentMonth = GetAbsoluteMonth();
-                int fromSave = 0, kept = 0, fresh = 0;
+                int fromSave, kept, fresh, registered;
                 bool hadRecord;
 
                 lock (_sync)
                 {
                     UpkeepRecord record = _saved.Record;
                     hadRecord = record != null;
-                    bool deferApply = false;
-                    _buildScratch.Clear();
 
+                    _builder.Begin(_registry, record, localId, currentMonth);
                     UnitProbe.FillAllUnitIds(_scanBuffer);
                     for (int i = 0; i < _scanBuffer.Count; i++)
                     {
-                        int unitId = _scanBuffer[i];
-                        UnitSnapshot u = UnitProbe.Read(unitId);
-                        if (!u.Valid || u.Dead) continue;
-
-                        Registration live;
-                        if (!UpkeepRules.IsRegistrable(u, localId, UpkeepUnits.IsUpkeepUnit((eChimps)u.UnitType)))
-                        {
-                            if (!UpkeepRules.IsTransientLocal(u, localId)) continue;
-                            if (_registry.TryGetValue(u.GlobalId, out live) && live.UnitId == unitId)
-                            {
-                                _buildScratch[u.GlobalId] = live;
-                                kept++;
-                            }
-                            if (hadRecord && record.Entries.ContainsKey(u.GlobalId)) deferApply = true;
-                            continue;
-                        }
-
-                        bool hasLive = _registry.TryGetValue(u.GlobalId, out live);
-                        MonthSource source;
-                        uint month = UpkeepRules.ResolveMonth(record, hasLive, live, unitId, u.GlobalId, u.UnitType, currentMonth, out source);
-                        _buildScratch[u.GlobalId] = new Registration { UnitId = unitId, Month = month, UnitType = u.UnitType };
-
-                        if (source == MonthSource.Save) fromSave++;
-                        else if (source == MonthSource.Kept) kept++;
-                        else fresh++;
+                        UnitSnapshot u = UnitProbe.Read(_scanBuffer[i]);
+                        _builder.Add(_scanBuffer[i], u, u.Valid && UpkeepUnits.IsUpkeepUnit((eChimps)u.UnitType));
                     }
                     _scanBuffer.Clear();
-
-                    _registry.Clear();
-                    foreach (KeyValuePair<int, Registration> kv in _buildScratch)
-                        _registry[kv.Key] = kv.Value;
-                    _buildScratch.Clear();
-                    _registryCount = _registry.Count;
+                    fromSave = _builder.FromSave; kept = _builder.Kept; fresh = _builder.Fresh;
+                    _builder.Commit();
+                    registered = _registry.Count;
+                    _registryCount = registered;
 
                     if (hadRecord)
                     {
                         uint lastBilled = UpkeepRules.ResolveLastBilled(record, currentMonth);
                         if (lastBilled > _lastAbsMonth) _lastAbsMonth = lastBilled;
-                        // A unit the save names that is in a transient state now gets its saved
-                        // month from the monthly pass, which still reads the record until then.
-                        if (!deferApply) _saved.MarkApplied();
+                        // The record stays unapplied: a unit the save names that no build could match
+                        // yet (not alive, no GlobalId) gets its saved month from the first monthly
+                        // pass, which marks the record applied.
                     }
                 }
 
                 Plugin.Logger.LogInfo(
-                    $"[ArmyUpkeepSystem] Mission state ({trigger}): {fromSave + kept + fresh} units registered at absMonth={currentMonth} " +
+                    $"[ArmyUpkeepSystem] Mission state ({trigger}): {registered} units registered at absMonth={currentMonth} " +
                     $"(from save {fromSave}, kept {kept}, new {fresh}; save record {(hadRecord ? "used" : "none")}).");
             }
             catch (Exception ex)

@@ -1,3 +1,13 @@
+1.3.2 - Works after loading a single-player save (2026-10-11, #7):
+
+       - **Fix: production cost scaling and army upkeep work right after you load a single-player save.** The mod set up its state only when a map started, and loading a single-player save does not start one: up to 1.3.1, buildings cost their base price for the rest of that game. Now the state is built as soon as the save has loaded (and built again when the game has finished setting up the loaded map, if something cleared it in between). Building it again gives the same result, so this also holds if a save load should ever start a map as well.
+       - Army upkeep after a load: the units you had get the months stored in the save right away (1.3.1 did this at the first month change after the load).
+       - The `# Game base cost:` and `# Recruit cost:` comments, and your upkeep values from `CrusaderDEHandicap_Upkeep.toml`, are also re-read when you load a save, not only when a map starts.
+       - Building costs the previous mission left changed are put back before a save is loaded.
+       - Still inactive in multiplayer games (1.3.0); the single-player or multiplayer decision is also confirmed once the loaded map is set up, and if it turns out multiplayer there, the building costs the mod had just set are put back at once.
+       - Log lines after a single-player save load: `[ProductionCostSystem] Save load: put back N building cost values the running mission had changed.` (only when the running mission had scaled costs), then `[Mission] Building mission state (save load; loader returned R); handicap systems active.` (R is the game loader's return value, logged to learn which value means success), then `[ProductionCostSystem] Mission state (save load): ...` (only with production cost scaling on) and `[ArmyUpkeepSystem] Mission state (save load): ...` (only with army upkeep on). A map start logs the last three with `(map start)`; `(save post-load)` appears only when the state had to be built again.
+       - Unit tests: building the upkeep state twice gives the same registrations.
+
 1.3.1 - Army upkeep bills recruited troops (2026-10-11, #6):
 
        - **Fix: troops recruited during a mission are now billed.** Barracks and mercenary-post recruits were never registered for upkeep (only the units present when the map started and units the game creates directly were), so they cost nothing. The game turns a peasant into the soldier over several updates after the purchase; a recruit is now registered on the game tick its recruitment finishes, and its grace period starts then.

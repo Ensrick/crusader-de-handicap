@@ -73,7 +73,7 @@ namespace CrusaderDEHandicap.Systems
                 .Where(a => a.Phase == EventHookPhase.Pre)
                 .Subscribe(_ => _built = false);
             MapLoaderR3EventHooks.OnLoadSave.Observable.Subscribe(OnLoadSave);
-            try { SubscribeSavePostLoad(); }
+            try { SavePostLoadHook.Subscribe(); }
             catch (Exception ex)
             {
                 Plugin.Logger.LogInfo(
@@ -82,13 +82,21 @@ namespace CrusaderDEHandicap.Systems
             Plugin.Logger.LogInfo("[Mission] Initialized: mission state is built at map start and after a single-player save load.");
         }
 
-        /// <summary>Kept apart so a missing OnPostLoad (SE before 2.9.0) fails here, inside the caller's try.</summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void SubscribeSavePostLoad()
+        /// <summary>
+        /// OnPostLoad exists since SE 2.9.0. Its subscription, and the lambdas that name its event
+        /// type, live in this nested class (the compiler puts them in this class's own closure
+        /// type), so on an older SE only Subscribe fails, inside the caller's try, and nothing else
+        /// in MissionLifecycle references the missing type.
+        /// </summary>
+        private static class SavePostLoadHook
         {
-            MapLoaderR3EventHooks.OnPostLoad.Observable
-                .Where(a => a.Phase == EventHookPhase.Post && a.FromSaveGame)
-                .Subscribe(_ => OnSavePostLoaded());
+            [MethodImpl(MethodImplOptions.NoInlining)]
+            internal static void Subscribe()
+            {
+                MapLoaderR3EventHooks.OnPostLoad.Observable
+                    .Where(a => a.Phase == EventHookPhase.Post && a.FromSaveGame)
+                    .Subscribe(_ => OnSavePostLoaded());
+            }
         }
 
         private static void OnStartMap(MapStartEventArgs args)

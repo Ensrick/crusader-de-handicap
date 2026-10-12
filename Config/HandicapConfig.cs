@@ -32,10 +32,14 @@ namespace CrusaderDEHandicap.Config
     internal static class HandicapConfig
     {
         private static ConfigEntry<bool> _upkeepEnabled;
+        private static ConfigEntry<bool> _upkeepMessage;
         private static ConfigEntry<bool> _debugLogging;
 
         /// <summary>Whether army upkeep billing is active (BepInEx config; see WHEN SETTINGS APPLY).</summary>
         internal static bool UpkeepEnabled => _upkeepEnabled.Value;
+
+        /// <summary>Whether each upkeep bill is shown in the game's message area (since 1.3.8, Systems/UpkeepMessage.cs).</summary>
+        internal static bool UpkeepMessage => _upkeepMessage.Value;
 
         /// <summary>
         /// When true, both systems emit verbose per-event logs covering every computation step.
@@ -63,6 +67,10 @@ namespace CrusaderDEHandicap.Config
 
             _upkeepEnabled = cfg.Bind("Army Upkeep", "ArmyUpkeepEnabled", true,
                 "Master switch. When false, no upkeep is charged.");
+
+            _upkeepMessage = cfg.Bind("Army Upkeep", "UpkeepMessage", true,
+                "When true, each upkeep bill is shown as a line in the game's message area at the top of the screen\n" +
+                "(for example: Army upkeep: 34 gold for 12 units). Bills are always written to BepInEx/LogOutput.log.");
 
             ProductionCostConfig.Initialize(cfg, productionToml);
             UpkeepConfig.Initialize(upkeepToml);

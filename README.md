@@ -57,6 +57,8 @@ Charges the player a flat gold cost per unit per month. Each unit type has indiv
 
 `UpkeepPerMonth = 0` means "no fee" (the default). Each unit shows a `# Recruit cost: … gold` comment pulled from live game data — a handy reference for tuning upkeep — refreshed every time a map starts or a save is loaded.
 
+**Seeing the bills in game.** Since 1.3.8 each bill is shown as a line in the game's message area at the top of the screen (where chat and messages from allies appear), for example `Army upkeep: 124 gold for 19 units`. A month in which nothing is due shows nothing. Switch it off with `UpkeepMessage = false` under `[Army Upkeep]` in `CrusaderDEHandicap_Settings.cfg`; every bill is also written to `BepInEx/LogOutput.log` (`[ArmyUpkeepSystem] absMonth=...: drained X gold (...)`). Checked in custom skirmish games; whether the line is shown in campaign missions is not checked yet.
+
 Configure via `CrusaderDEHandicap_Upkeep.toml`.
 
 ## Multiplayer
@@ -96,7 +98,7 @@ All config files are in `BepInEx/config/CrusaderDEHandicap/` and are generated o
 
 | File | Purpose |
 |------|---------|
-| `CrusaderDEHandicap_Settings.cfg` | Master switches, global/group exponents, debug logging |
+| `CrusaderDEHandicap_Settings.cfg` | Master switches, global/group exponents, upkeep message, debug logging |
 | `CrusaderDEHandicap_ProductionCosts.toml` | Per-building exponent overrides |
 | `CrusaderDEHandicap_Upkeep.toml` | Per-unit upkeep cost, grace period, billing interval |
 

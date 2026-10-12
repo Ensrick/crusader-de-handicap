@@ -97,10 +97,15 @@
       <HintPath>$(GameManagedDir)\UnityEngine.CoreModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
-    <!-- Game assembly: compile-time only, for the roster type SE's GameNetworkAPI.GetPlayers() returns
-         (Systems\MultiplayerGuard.cs). Never copied into the build output. -->
+    <!-- Game assemblies: compile-time only, never copied into the build output. Assembly-CSharp for the
+         roster type SE's GameNetworkAPI.GetPlayers() returns (Systems\MultiplayerGuard.cs) and the game's
+         message line (Systems\UpkeepMessage.cs); Noesis for the UI base type of that message line. -->
     <Reference Include="Assembly-CSharp">
       <HintPath>$(GameManagedDir)\Assembly-CSharp.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="Noesis.NoesisGUI">
+      <HintPath>$(GameManagedDir)\Noesis.NoesisGUI.dll</HintPath>
       <Private>False</Private>
     </Reference>
   </ItemGroup>
@@ -136,6 +141,7 @@
     <Compile Include="Systems\ArmyUpkeepSystem.cs" />
     <Compile Include="Systems\UnitProbe.cs" />
     <Compile Include="Systems\MissionLifecycle.cs" />
+    <Compile Include="Systems\UpkeepMessage.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="app.config" />

@@ -19,7 +19,8 @@
 //      of the local player that has no registration (a recruitment path SE does not report, a
 //      settle that timed out, or the army of a just-loaded save), then, for each registration whose
 //      unit is still there, apply the grace period and billing interval and drain the total in one call.
-//      The month a mission starts in is never billed (month clock below).
+//      The month a mission starts in is never billed (month clock below). Each bill is also shown in
+//      the game's message area (Systems/UpkeepMessage.cs, since 1.3.8, switch UpkeepMessage).
 //   5. Saves: the registrations and the last billed month are written into the save through SE
 //      ModSaveDataAPI (record format in Core/UpkeepRecord.cs) and read back on load. A loaded
 //      record supplies the months of the units it names, the first time they are registered. At
@@ -667,6 +668,7 @@ namespace CrusaderDEHandicap.Systems
                 {
                     Plugin.PlayerApi.AddPlayerGold(localId, -totalDrain);
                     Plugin.Logger.LogInfo($"[ArmyUpkeepSystem] absMonth={currentMonth}: drained {totalDrain} gold ({unitsBilled} of {counts}).");
+                    if (HandicapConfig.UpkeepMessage) UpkeepMessage.Show(localId, totalDrain, unitsBilled); // in game (#11)
                 }
                 else if (found > 0 || dbg)
                 {

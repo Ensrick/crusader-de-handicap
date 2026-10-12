@@ -23,7 +23,7 @@ Both **Asset Mods** (Manifest: 0) and **BepInEx Mods** (Manifest: 1) can be publ
 
 - A working mod (tested locally)
 - `SHCDESE.WorkshopPackager.exe` — Workshop Packager tool
-- `pdengine.steamugc.tool.exe` (or any Steam UGC uploader)
+- A Steam UGC uploader: `shcde-workshop-uploader.exe` (see Step 6; `pdengine.steamugc.tool.exe` takes the same flags but cannot handle `[SE]` titles)
 - Steam account with Stronghold Crusader DE ownership
 
 ---
@@ -176,11 +176,17 @@ SHCDESE.WorkshopPackager.exe -s "E:/Mods/MyMod-Workshop" -o "E:/Mods/Releases/my
 
 ## Step 6: Upload to Steam Workshop
 
-Using `pdengine.steamugc.tool`:
+Using `shcde-workshop-uploader.exe` (`C:\Users\danjo\source\repos\shcde-workshop-uploader\bin\Release\publish\`), which takes the flags of `pdengine.steamugc.tool.exe`:
+
+> **Do not use `pdengine.steamugc.tool.exe` 1.0.2 with an `[SE]` title.** It prints the item's current and new title through console markup, reads `[SE]` as a colour tag, throws "Could not find color or style 'SE'" and hangs (2026-10-12; nothing reached Steam). Once an item is titled `[SE] ...`, every later update with it hangs the same way.
+
+> **Title: `[SE] <Mod Name>`.** Every Script Extender mod on the SHCDE Workshop is titled with the `[SE] ` prefix (for example `[SE] Unit Stat Editor`); follow that convention.
+>
+> **For this mod, use `scripts\workshop.ps1`** (title `[SE] Handicap`): it checks the title, the version, the description (at most 8000 characters) and the preview (at most 1 MB), stages and packs the `.map`, prints the uploader command as a dry run, and with `-Publish` uploads and verifies the result on Steam. See `scripts\README.md`.
 
 **Initial upload:**
 ```
-pdengine.steamugc.tool.exe -v -a 3024040 -n -k "My Mod" -d "Description" -s "E:/Mods/Releases" -o "E:/Mods/steam-preview.png" -h Public
+shcde-workshop-uploader.exe -v -a 3024040 -n -k "[SE] My Mod" -d "Description" -s "E:/Mods/Releases" -o "E:/Mods/steam-preview.png" -h Public
 ```
 
 | Flag | Meaning |
@@ -188,11 +194,14 @@ pdengine.steamugc.tool.exe -v -a 3024040 -n -k "My Mod" -d "Description" -s "E:/
 | `-v` | Verbose output |
 | `-a 3024040` | Stronghold Crusader DE App ID |
 | `-n` | New item |
-| `-k` | Title |
+| `-k` | Title: `[SE] <Mod Name>` |
 | `-d` | Description |
 | `-s` | Source folder (containing the `.map` file) |
 | `-o` | Preview image path |
 | `-h` | Visibility: `Public`, `FriendsOnly`, `Private`, `Unlisted` |
+| `-z` | Description read from a file (at most 8000 characters; `scripts\workshop.ps1` uses this) |
+| `-c` | Change note for this upload |
+| `-i` / `-u` | Item ID / update that item |
 
 **Save the Workshop Item ID** shown after upload — you need it for future updates.
 
@@ -200,7 +209,7 @@ pdengine.steamugc.tool.exe -v -a 3024040 -n -k "My Mod" -d "Description" -s "E:/
 
 **Updating an existing item:**
 ```
-pdengine.steamugc.tool.exe -v -a 3024040 -i YOUR_ITEM_ID -u -s "E:/Mods/Releases"
+shcde-workshop-uploader.exe -v -a 3024040 -i YOUR_ITEM_ID -u -s "E:/Mods/Releases"
 ```
 
 Before updating: increment the version in `info.json` and re-package the `.map` file.

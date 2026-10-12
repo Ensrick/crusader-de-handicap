@@ -50,6 +50,25 @@ It does not install, launch the game or upload anything. Publishing the zip is a
 
 ---
 
+### `workshop.ps1`
+**Steam Workshop publish as a Script Extender Workshop mod. Dry run by default.**
+
+```powershell
+.\scripts\build.ps1; .\scripts\workshop.ps1                  # dry run: preflight, stage + .map, prints the uploader command
+.\scripts\workshop.ps1 -Version 1.3.8 -Publish               # the real upload (only with the author's go for that version)
+.\scripts\workshop.ps1 -DescriptionOnly -WorkshopId <id>     # title + page text only (dry run; add -Version <x.y.z> -Publish)
+```
+
+- **Title: `[SE] Handicap`.** Every Script Extender mod on the SHCDE Workshop is titled `[SE] <Mod Name>`; the preflight refuses a title without the `[SE] ` prefix.
+- Preflight, before anything is staged: `-Version` = `info.json` = `Plugin.cs` `PluginInfo.Version` = the built `bin\Release\info.json` (Manifest 1); `workshop\workshop-description.txt` exists, is at most 8000 characters and names the version on its first line; `workshop\steam-preview.png` exists and is at most 1 MB; a CHANGELOG entry for the version; packager and uploader present. `-Publish` also needs an explicit `-Version`.
+- Stage, in `bin\workshop\stage\` (git-ignored; the previous one is renamed to `stage.bak.<timestamp>`): `CrusaderDEHandicap-Workshop\` holds `BepInEx\plugins\CrusaderDEHandicap\` (the `_plugin_files.ps1` list from `bin\Release\`), `info.json` and `steam-preview.png`; the SE Workshop Packager packs it into `upload\CrusaderDEHandicap.map`, the only file in `upload\` (the uploader sends the whole folder). The .map is the packager's template game map with a zip at its end; the script reads that zip's directory and checks that every staged file is inside at the same size.
+- Change note: the version's CHANGELOG entry in Steam BBCode.
+- Without `-WorkshopId` it creates a new item (`-Visibility`, default Public) and prints the new id: make that id the `-WorkshopId` default in the script. With an id it updates content, title, description, preview and change note.
+- `-Publish` verifies from Steam, not from the uploader's own "Upload finished": `Steam\logs\workshop_log.txt` must show `Uploaded new content ... for item <id>` after the start, and the Web API must report the .map size and the title. Receipt: `bin\workshop\receipt-<version>.json`. It refuses to upload a version that has a receipt (`-Force` to repeat) and to create a second item.
+- After an upload, restart Steam fully before testing the Workshop copy (Steam re-downloads a self-authored item only on restart).
+
+---
+
 ## Individual Scripts
 
 ### `build.ps1`

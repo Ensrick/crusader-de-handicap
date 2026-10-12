@@ -102,7 +102,7 @@ All config files are in `BepInEx/config/CrusaderDEHandicap/` and are generated o
 
 **When changes take effect.** `CrusaderDEHandicap_Settings.cfg` is read when the game starts: edit it with the game closed, or restart the game after editing it. The two `.toml` files are read again at every map start and save load, so edits to them apply from the next mission or loaded save.
 
-Your settings are always preserved. The two `.toml` files are re-written on each map start and save load to refresh the live `# Game base cost:` / `# Recruit cost:` comment lines, so edits to those comment lines won't stick — but your `Exponent` / `UpkeepPerMonth` values are kept. The `.cfg` is managed by BepInEx as usual.
+Your settings are always preserved. The two `.toml` files are re-written on each map start and save load to refresh the live `# Game base cost:` / `# Recruit cost:` comment lines, so edits to those comment lines won't stick, but your `Exponent` / `UpkeepPerMonth` values are kept as you wrote them (up to 1.3.5 a rewrite rounded each `Exponent` to 3 decimals). The `.cfg` is managed by BepInEx as usual.
 
 **A `.toml` file with a mistake in it is never overwritten** (since 1.3.4). If an entry cannot be read (a typo such as `UpkeepPerMonth = 5x`, a value that is not a number, an unknown entry or setting, an entry written twice), the mod still uses every other entry, keeps the value it had for the broken one (its default when the game has just started), and names the file, line and entry once in `BepInEx/LogOutput.log`, for example:
 
@@ -120,4 +120,4 @@ The file stays exactly as you wrote it until you fix it; the fix is picked up at
 
 ## License
 
-This project is licensed under the **MIT License**. See [LICENSE](LICENSE) for details.
+This project is licensed under the **MIT License**.

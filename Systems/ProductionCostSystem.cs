@@ -25,9 +25,13 @@
 //     another mod writes later replaces it as the unscaled cost at the next placement or removal
 //     of that type (Core/CostScaling.cs).
 //   - Restores write only cells the mod holds, never the others.
-//   Every write is read back; a write that did not land leaves the cell's state as it was (SE's
-//   setters return without writing on a bad index or a missing Unity table,
-//   GameBuildingManagerAPI.cs:1303-1314 at SE v2.14.1).
+//   Every scaling write (ApplyLocked) is read back; one that did not land leaves the cell's state
+//   as it was. SE's setters return without writing only for an index out of bounds or a null
+//   Unity-side pointer (GameBuildingManagerAPI.cs:1303-1314 at SE v2.14.1), and that pointer is
+//   null only for building index 0 (GetCostVisualPtr, :1260-1266), STRUCT_NULL, never tracked
+//   (Interop/EStructs.cs:9). Restores are not read back: they write a cell the same setter already
+//   wrote and read back in this mission. A restore that throws keeps the cell held and is retried
+//   at the next restore.
 //
 // AI LORDS PAY THE SCALED COST TOO (FWP-F-02): SE's cost getters and setters take only a building
 //   type, no player (GameBuildingManagerAPI.cs:1287-1448 at SE v2.14.1, one cell per type), so
@@ -164,7 +168,7 @@ namespace CrusaderDEHandicap.Systems
         private static void OnUnloadMap()
         {
             // Give every held cell back so a following game starts clean. A cell whose write-back
-            // fails stays held and is retried at the next mission start (RestoreLeftovers).
+            // throws stays held and is retried at the next mission start (RestoreLeftovers).
             RestoreLeftovers("Map unload", "this mission had changed");
         }
 

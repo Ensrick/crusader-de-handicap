@@ -184,9 +184,9 @@ namespace CrusaderDEHandicap.Core
         /// <summary>
         /// A number written back into a TOML file so that it reads back as the same value, in valid
         /// TOML: whole numbers as integers, others in round-trip form, nan and inf in TOML's
-        /// spelling. Up to 1.3.3 a value was rounded to 3 decimals (0.0004 became 0), a huge whole
-        /// number overflowed, and nan or inf came out as text TOML cannot read, which then broke the
-        /// whole file.
+        /// spelling (since 1.3.6). Up to 1.3.5 a value was rounded to 3 decimals (0.0004 became 0), a
+        /// huge whole number overflowed, and nan or inf came out as text TOML cannot read, which then
+        /// broke that entry (up to 1.3.3, the whole file).
         /// </summary>
         internal static string FormatNumber(double v)
         {

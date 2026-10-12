@@ -4,7 +4,7 @@
 //   the live config comments) whenever a mission becomes playable, in one fixed order:
 //     1. ProductionCostSystem.RestoreLeftovers   put back cost cells this mod still has changed
 //     2. ConfigRefreshSystem.Refresh             read base costs and recruit prices into the TOML comments
-//     3. ProductionCostSystem.BuildMissionState  cache base costs, apply the scaled next-placement costs
+//     3. ProductionCostSystem.BuildMissionState  apply the scaled next-placement costs (no cache since 1.3.3)
 //     4. ArmyUpkeepSystem.BuildMissionState      register the local player's upkeep units
 //   Every step is idempotent, so building twice for the same mission gives the same state.
 //

@@ -181,8 +181,8 @@ namespace CrusaderDEHandicap.Tests
         [InlineData(0.0, "0")]
         [InlineData(2.0, "2")]
         [InlineData(1.5, "1.5")]
-        [InlineData(1.235, "1.235")]   // what 1.1.0 to 1.3.3 wrote for 3 decimals: unchanged, no rewrite churn
-        [InlineData(0.0004, "0.0004")] // 1.3.3 wrote 0
+        [InlineData(1.235, "1.235")]   // what 1.1.0 to 1.3.5 wrote for 3 decimals: unchanged, no rewrite churn
+        [InlineData(0.0004, "0.0004")] // 1.3.5 and older wrote 0
         [InlineData(double.NaN, "nan")]
         [InlineData(double.PositiveInfinity, "inf")]
         [InlineData(double.NegativeInfinity, "-inf")]

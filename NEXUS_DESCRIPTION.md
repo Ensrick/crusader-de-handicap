@@ -4,6 +4,7 @@
 [*][b]Report a bug:[/b] [url=https://gitlab.com/ensrick7/crusader-de-handicap/-/issues/new?issuable_template=Bug%20report]on GitLab[/url] (a form that walks you through it), or the Bugs tab here. Attach [i]BepInEx\LogOutput.log[/i] from a session that shows the problem (it is overwritten on every launch) and the config file you edited.
 [*][b]Request a feature:[/b] [url=https://gitlab.com/ensrick7/crusader-de-handicap/-/issues/new?issuable_template=Feature%20request]on GitLab[/url], or the Posts tab here.
 [*][b]Source code:[/b] [url=https://gitlab.com/ensrick7/crusader-de-handicap]gitlab.com/ensrick7/crusader-de-handicap[/url]. Open source, MIT license.
+[*][b]Steam Workshop:[/b] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3819758251][SE] Handicap[/url] (Steam keeps it updated for you).
 [*][b]What changed:[/b] the [url=https://gitlab.com/ensrick7/crusader-de-handicap/-/blob/main/CHANGELOG.md]CHANGELOG[/url].
 [/list]
 

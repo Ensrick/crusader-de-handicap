@@ -14,10 +14,10 @@
 # Extender mod on the SHCDE Workshop is titled this way; the preflight refuses any other title.
 #
 # MODES:
-#   create       -WorkshopId ""  (no item yet): makes a new item with -Visibility. The new item id is
-#                printed and written to the receipt; make it the -WorkshopId default below afterwards.
-#   update       -WorkshopId <id>: new content + title + description + preview + change note.
-#   description  -DescriptionOnly -WorkshopId <id>: title + description only, no content.
+#   create       -WorkshopId "": makes a new item with -Visibility. The new item id is printed and
+#                written to the receipt. Done once: the live item is 3819758251 (2026-10-14, 1.3.8).
+#   update       (default, item 3819758251): new content + title + description + preview + change note.
+#   description  -DescriptionOnly: title + description only, no content.
 #
 # USAGE:
 #   .\scripts\build.ps1; .\scripts\workshop.ps1                  # dry run (prints the uploader command)
@@ -29,7 +29,7 @@
 #   -Publish          Upload for real (default: dry run). Requires -Version.
 #   -Version          Release version (default: repo info.json). Must equal info.json, Plugin.cs
 #                     PluginInfo.Version and the built bin\Release\info.json.
-#   -WorkshopId       Existing item id (default "" = create a new item)
+#   -WorkshopId       Existing item id (default 3819758251, "[SE] Handicap"; "" = create a new item)
 #   -Title            Workshop title, must start with "[SE] " (default "[SE] Handicap")
 #   -Visibility       Public (default), FriendsOnly, Private or Unlisted; create mode only
 #   -DescriptionOnly  Update title + description only (needs -WorkshopId)
@@ -56,7 +56,7 @@
 param(
     [switch]$Publish,
     [string]$Version = "",
-    [string]$WorkshopId = "",
+    [string]$WorkshopId = "3819758251",
     [string]$Title = "[SE] Handicap",
     [ValidateSet('Public', 'FriendsOnly', 'Private', 'Unlisted')]
     [string]$Visibility = "Public",

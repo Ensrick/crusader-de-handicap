@@ -1,4 +1,6 @@
-Steam Workshop release tooling, no plugin change (2026-10-12):
+Steam Workshop release and open source, no plugin change (2026-10-14):
+
+       - **Open source:** the repository is public on GitLab under the MIT license (`LICENSE`). Bug report and feature request forms in `.gitlab/issue_templates/`, linked first on the Workshop page, the Nexus page and the README.
 
        - **No change to the plugin itself.** New: `scripts/workshop.ps1` publishes the mod to the Steam Workshop as **[SE] Handicap** (every Script Extender mod on the Stronghold Crusader DE Workshop is titled `[SE] <name>`; the script refuses any other title). Dry run by default: it checks the version (`info.json` = `Plugin.cs` = the build), the description and preview, stages the plugin folder, packs it into a `.map` with the Script Extender's Workshop Packager and checks every file is inside; `-Publish -Version x.y.z` uploads and verifies the result on Steam (`workshop_log.txt` and the Web API size and title).
        - Workshop page text in `workshop/workshop-description.txt` (reporting links, a getting-started tutorial, settings, multiplayer, updating; no changelog: Steam's Change Notes tab gets the CHANGELOG entry) and the preview `workshop/steam-preview.png` (the Nexus page picture).

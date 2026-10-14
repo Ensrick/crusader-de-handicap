@@ -2,6 +2,8 @@
 
 Crusader DE Handicap is a difficulty mod for Stronghold Crusader: Definitive Edition that adds two optional economic handicap systems for the local human player. Army upkeep never bills AI lords; production cost scaling raises prices that AI lords pay too (see [AI lords pay the scaled price too](#ai-lords-pay-the-scaled-price-too)). It uses **BepInEx 5** alongside the **Stronghold Crusader DE Script Extender (SHCDE-SE)** as its API.
 
+**Report a bug:** [new issue, Bug report form](https://gitlab.com/ensrick7/crusader-de-handicap/-/issues/new?issuable_template=Bug%20report) · **Request a feature:** [Feature request form](https://gitlab.com/ensrick7/crusader-de-handicap/-/issues/new?issuable_template=Feature%20request) · **Download:** [Nexus Mods](https://www.nexusmods.com/strongholdcrusaderdefinitiveedition/mods/102) · Open source, [MIT license](LICENSE).
+
 Both systems **do nothing until you set values for them**: production cost scaling until you set an exponent above 0, army upkeep until you give a unit type an `UpkeepPerMonth` above 0. Their master switches (`ProductionCostScalingEnabled` and `ArmyUpkeepEnabled` in `CrusaderDEHandicap_Settings.cfg`) are on by default; set one to `false` to turn that system off completely.
 
 ## Systems
@@ -122,4 +124,4 @@ The file stays exactly as you wrote it until you fix it; the fix is picked up at
 
 ## License
 
-This project is licensed under the **MIT License**.
+This project is licensed under the **MIT License**: see [LICENSE](LICENSE).

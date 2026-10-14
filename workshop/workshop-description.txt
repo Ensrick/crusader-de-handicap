@@ -5,12 +5,13 @@ Make your own economy harder: every extra farm, workshop or hovel can cost more 
 [url=https://www.buymeacoffee.com/ensrick][img]https://gist.githubusercontent.com/Ensrick/10e08f35dd9097e73d68f1c628a11ce3/raw/buy-me-coffee-icon.svg[/img] [b]Like my mods?[/b] Buy me a coffee.[/url]
 
 [h1]Reporting a Problem or Requesting a Feature[/h1]
-Please use the Nexus page, not the comments here, so a report can be followed up.
+Please use the issue tracker, not the comments: a comment cannot hold a log file, and without the log almost nothing can be investigated. Each link opens a form that walks you through it.
 [list]
-[*][b]Report a bug:[/b] [url=https://www.nexusmods.com/strongholdcrusaderdefinitiveedition/mods/102?tab=bugs]Bugs tab on Nexus[/url]
-[*][b]Request a feature or ask a question:[/b] [url=https://www.nexusmods.com/strongholdcrusaderdefinitiveedition/mods/102?tab=posts]Posts tab on Nexus[/url]
+[*][b]Report a bug:[/b] [url=https://gitlab.com/ensrick7/crusader-de-handicap/-/issues/new?issuable_template=Bug%20report]on GitLab[/url]
+[*][b]Request a feature:[/b] [url=https://gitlab.com/ensrick7/crusader-de-handicap/-/issues/new?issuable_template=Feature%20request]on GitLab[/url]
+[*][b]Source code:[/b] [url=https://gitlab.com/ensrick7/crusader-de-handicap]gitlab.com/ensrick7/crusader-de-handicap[/url]. Open source, MIT license.
 [*][b]Full description of every setting:[/b] the [url=https://www.nexusmods.com/strongholdcrusaderdefinitiveedition/mods/102]Nexus page[/url].
-[*][b]What changed:[/b] the Change Notes tab above.
+[*][b]What changed:[/b] the Change Notes tab above, or the full [url=https://gitlab.com/ensrick7/crusader-de-handicap/-/blob/main/CHANGELOG.md]CHANGELOG[/url].
 [/list]
 For a bug report, have these ready: [b]BepInEx\LogOutput.log[/b] from a session that shows the problem (copy it right after that session; it is overwritten on every launch), the config file you edited, the mod / Script Extender / game versions, the game mode (new skirmish, loaded save, campaign) and what you changed, expected and got.
 

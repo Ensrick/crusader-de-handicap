@@ -159,6 +159,77 @@ namespace CrusaderDEHandicap.Tests
             Assert.False(slot.InLoadWindow);
         }
 
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(false, true)]
+        [InlineData(true, false)]
+        [InlineData(true, true)]
+        public void UnfinishedWindow_NextLoadAcceptsItsOwnRecord(bool foreign, bool timeout)
+        {
+            var slot = new SavedRecordSlot();
+            var previous = new UpkeepRecord();
+            if (foreign) Assert.True(slot.DeliverForeign());
+            else Assert.True(slot.Deliver(previous));
+            slot.BeginLoad();
+            if (!foreign) slot.MarkApplied();
+
+            if (timeout)
+            {
+                for (int i = 0; i < SavedRecordSlot.MaxTicksWithoutEndLoad; i++)
+                    Assert.False(slot.OnGameTick());
+                Assert.True(slot.OnGameTick());
+            }
+            else Assert.True(slot.EndWindow());
+            Assert.False(slot.EndWindow());
+            Assert.False(slot.OnGameTick());
+            Assert.False(slot.InLoadWindow);
+            // Closing without Post retains this mission's saved data.
+            Assert.Equal(foreign, slot.KeepsForeignRecord);
+            if (!foreign) { Assert.Same(previous, slot.Record); Assert.True(slot.Applied); }
+
+            var next = new UpkeepRecord();
+            Assert.True(slot.AcceptsDelivery()); // the real callback checks this before decoding
+            Assert.True(slot.Deliver(next));
+            slot.BeginLoad();
+            Assert.Same(next, slot.Unapplied);
+            Assert.False(slot.KeepsForeignRecord);
+            Assert.False(slot.DeliverForeign()); // normal duplicate delivery remains ignored
+            slot.EndLoad();
+            Assert.True(slot.OnGameTick());
+            Assert.Same(next, slot.Record);
+        }
+
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(false, true)]
+        [InlineData(true, false)]
+        [InlineData(true, true)]
+        public void UnfinishedWindow_NextLoadWithoutRecordDropsPriorData(bool foreign, bool timeout)
+        {
+            var slot = new SavedRecordSlot();
+            if (foreign) slot.DeliverForeign();
+            else slot.Deliver(new UpkeepRecord());
+            slot.BeginLoad();
+            if (timeout)
+            {
+                for (int i = 0; i < SavedRecordSlot.MaxTicksWithoutEndLoad; i++)
+                    Assert.False(slot.OnGameTick());
+                Assert.True(slot.OnGameTick());
+            }
+            else Assert.True(slot.EndWindow());
+            Assert.False(slot.EndWindow());
+            Assert.False(slot.OnGameTick());
+
+            // A save with no record never invokes the delivery callback.
+            slot.BeginLoad();
+            Assert.Null(slot.Record);
+            Assert.Null(slot.Unapplied);
+            Assert.False(slot.Applied);
+            Assert.False(slot.KeepsForeignRecord);
+            slot.EndLoad();
+            Assert.True(slot.OnGameTick());
+        }
+
         [Fact]
         public void Unapplied_IsTheRecordUntilApplied()
         {

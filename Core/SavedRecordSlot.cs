@@ -34,7 +34,7 @@ namespace CrusaderDEHandicap.Core
         /// <summary>Game ticks after which a load window without OnLoadSave Post is closed anyway.</summary>
         internal const int MaxTicksWithoutEndLoad = 60;
 
-        private int _serial;          // increments at every EndLoad
+        private int _serial;          // increments at EndLoad or when an unfinished window closes
         private UpkeepRecord _record;
         private int _recordSerial;
         private bool _applied;
@@ -118,6 +118,9 @@ namespace CrusaderDEHandicap.Core
         internal bool EndWindow()
         {
             if (!_window) return false;
+            // EndLoad normally retires this delivery stamp. A terminal close without Post
+            // must do so too, while retaining this mission's record until the next load.
+            if (!_loadEnded) _serial++;
             _window = false;
             _loadEnded = false;
             return true;

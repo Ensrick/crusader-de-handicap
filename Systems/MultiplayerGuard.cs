@@ -153,6 +153,22 @@ namespace CrusaderDEHandicap.Systems
             return wasSingle && _gate.IsMultiplayer;
         }
 
+        /// <summary>
+        /// Multiplayer evidence from another source (APIShared's real-multiplayer verdict, only with
+        /// UseApiSharedLifecycle on; Systems/ApiSharedLifecycleAdapter.cs). It can only make the
+        /// mission multiplayer (inactive), never single-player.
+        /// </summary>
+        /// <returns>True when a single-player mission turned multiplayer here (the caller puts back what was written).</returns>
+        internal static bool ObserveExternalMultiplayer(string source)
+        {
+            bool wasSingle = _gate.WritesAllowed;
+            if (_gate.Observe(true))
+                Plugin.Logger.LogWarning(
+                    $"[Multiplayer] {source} reports a real multiplayer game (this mission was {(wasSingle ? "single-player" : "undecided")}): " +
+                    "Crusader DE Handicap is inactive for the rest of the mission.");
+            return wasSingle;
+        }
+
         private static void Decide(bool multiplayerSave)
         {
             bool seMultiplayer;

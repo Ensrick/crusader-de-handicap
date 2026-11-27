@@ -54,6 +54,7 @@
     <Compile Include="HeadlessSelfTest.cs" />
     <Compile Include="HeadlessSelfTest.Costs.cs" />
     <Compile Include="HeadlessSelfTest.Upkeep.cs" />
+    <Compile Include="HeadlessSelfTest.ApiShared.cs" />
   </ItemGroup>
   <!-- Guard: the output folder must never be inside the game install. -->
   <Target Name="RefuseOutputInsideGame" BeforeTargets="PrepareForBuild">

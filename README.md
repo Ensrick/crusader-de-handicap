@@ -79,6 +79,12 @@ Because it changes nothing in multiplayer, the mod is marked client-side (`"Netw
 
 Building costs the mod changed in a single-player mission are put back before the next mission starts, so they never carry over into a multiplayer game. That put-back, at the very start of a mission, is the only building cost change the mod can make in a multiplayer game.
 
+## APIShared (optional, off by default)
+
+Since 1.3.10 the mod can also use [APIShared](https://github.com/SHCDE-APIShared/APIShared)'s mission lifecycle, if you have APIShared 0.9.2 or later installed. It is off by default; switch it on with `UseApiSharedLifecycle = true` under `[APIShared]` in `CrusaderDEHandicap_Settings.cfg` (with the game closed).
+
+With it on, the mod also builds its mission state when APIShared reports that a new game or a loaded save has started, and it stays inactive in any mission APIShared reports as real multiplayer. Everything described above works the same with it off, on, or without APIShared: the Script Extender events still build the mission state, and building it again changes nothing. The mod does not need APIShared and does not include it. `BepInEx/LogOutput.log` says at game start whether it is used (`[APIShared] Lifecycle adapter ...`).
+
 ## Requirements
 
 - [BepInEx 5](https://docs.bepinex.dev/) — mod loader
@@ -100,7 +106,7 @@ All config files are in `BepInEx/config/CrusaderDEHandicap/` and are generated o
 
 | File | Purpose |
 |------|---------|
-| `CrusaderDEHandicap_Settings.cfg` | Master switches, global/group exponents, upkeep message, debug logging |
+| `CrusaderDEHandicap_Settings.cfg` | Master switches, global/group exponents, upkeep message, debug logging, optional APIShared use |
 | `CrusaderDEHandicap_ProductionCosts.toml` | Per-building exponent overrides |
 | `CrusaderDEHandicap_Upkeep.toml` | Per-unit upkeep cost, grace period, billing interval |
 

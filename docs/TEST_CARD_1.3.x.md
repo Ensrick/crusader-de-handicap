@@ -29,6 +29,11 @@ PC A hosts. PC B joins. Time: about 40 minutes.
 | 5 | PC A saves. Both quit to the menu and load that save as a multiplayer game. | A new `Multiplayer mission (...)` line with `multiplayer save=True`, or `network players=2`. Steps 3 and 4 give the same results again. |
 | 6 | Optional: turn Handicap off on PC B (move its plugin folder out with the game closed) and join PC A again. | The lobby lets PC B join (`NetworkMode: 0`). No desync in 5 minutes of play. |
 
+**1.3.10 and later, second round (optional):** set `UseApiSharedLifecycle = true` under
+`[APIShared]` on both PCs, with the same APIShared version on both, and repeat steps 2 to 5. The
+expectations are the same. In addition, each mission start logs `[APIShared] Mission start (...;
+real multiplayer True): ...`, and nothing else from APIShared changes gold or prices.
+
 ## Pass / fail
 
 - **Pass:** every multiplayer mission logs `Multiplayer mission ... inactive` on both PCs, and no

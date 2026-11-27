@@ -25,8 +25,14 @@
     Evidence: logs\selftest-<stamp>\ (overall.txt, result.txt, unity.log, LogOutput.log, LogOutput.before.log,
     config-before\, config-after\, windows.txt, hc-selftest.sav).
 
+    -ApiSharedLifecycle writes UseApiSharedLifecycle = true into the run's Settings.cfg (Handicap 1.3.10+,
+    the optional APIShared mission lifecycle adapter; APIShared itself is used as installed, never touched).
+    Without it the switch is off, as for every user by default. The driver checks the adapter either way.
+
 .EXAMPLE
     .\scripts\build.ps1; .\scripts\test_headless.ps1 -Session "hc-support"
+.EXAMPLE
+    .\scripts\test_headless.ps1 -Session "hc-apishared" -ApiSharedLifecycle
 #>
 [CmdletBinding()]
 param(
@@ -36,7 +42,8 @@ param(
     [string]$Session = 'hc-selftest',
     [string]$LockTool = 'C:\Users\danjo\source\repos\shcde-byzantine-mod\tools\game_install\install_lock.py',
     [string]$LogBackupDir = '',
-    [int]$TimeoutSeconds = 3300
+    [int]$TimeoutSeconds = 3300,
+    [switch]$ApiSharedLifecycle     # UseApiSharedLifecycle = true for this run (1.3.10+)
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
@@ -105,6 +112,7 @@ FoodWorkshopsExponent = -1
 RawResourcesExponent = -1
 EquipmentWorkshopsExponent = -1
 '@
+if ($ApiSharedLifecycle) { $settingsCfg += "`n`n[APIShared]`n`nUseApiSharedLifecycle = true`n" }
 
 # ---- Preflight ----
 if (Get-Process -Name $processName -ErrorAction SilentlyContinue) { throw 'The game is running (the user may be playing). Nothing was touched.' }
@@ -129,6 +137,8 @@ $appInfo = Get-Content -LiteralPath (Join-Path $GamePath "$processName`_Data\app
 $userData = Join-Path $env:USERPROFILE ("AppData\LocalLow\" + $appInfo[0] + "\" + $appInfo[1])
 $seVersion = (Get-Content -LiteralPath (Join-Path $plugins '000shcdese\info.json') -Raw | ConvertFrom-Json).Version
 $buildVersion = (Get-Content -LiteralPath (Join-Path $Build 'info.json') -Raw | ConvertFrom-Json).Version
+$apiSharedInfo = Join-Path $plugins 'APIShared_Serp\info.json'
+$apiSharedVersion = if (Test-Path -LiteralPath $apiSharedInfo) { (Get-Content -LiteralPath $apiSharedInfo -Raw | ConvertFrom-Json).Version } else { 'not installed' }
 
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $run = Join-Path $repo "logs\selftest-$stamp"
@@ -211,7 +221,7 @@ try {
     $launchAt = Get-Date
     $game = [HiddenDesktopProcess]::Start($exe, $arguments, $GamePath)
     $env:SteamAppId = $oldApp; $env:SteamGameId = $oldGame
-    Write-Host "Game PID $($game.Pid) on private desktop $($game.DesktopName); Handicap $buildVersion, Script Extender $seVersion"
+    Write-Host "Game PID $($game.Pid) on private desktop $($game.DesktopName); Handicap $buildVersion, Script Extender $seVersion, APIShared $apiSharedVersion, UseApiSharedLifecycle $([bool]$ApiSharedLifecycle)"
     $deadline = $launchAt.AddSeconds($TimeoutSeconds)
     $lastNote = Get-Date
     while (-not $game.WaitForExit(250)) {
@@ -296,7 +306,7 @@ Add-RunnerCheck 'The user''s Handicap configs are back, byte for byte' $sameConf
 $savesAfter = Get-SavesListing
 Add-RunnerCheck 'The user''s Saves folder is untouched' ($savesAfter -eq $savesBefore) "$(($savesBefore -split "`n").Count) files listed before and after (name, size, time)"
 $runnerChecks.Add("NOTE [runner] Production costs TOML (valid for 1.3.7+): $(if ($prodAfterHash -ne $prodTestHash) { 'rewritten by the mod (comments refreshed)' } else { 'not rewritten' }); game user files put back after the run: $(if ($userRestored.Count) { $userRestored -join ', ' } else { 'none needed' })")
-$runnerChecks.Add("NOTE [runner] run $($startedAt.ToString('yyyy-MM-dd HH:mm:ss')) to $($endedAt.ToString('yyyy-MM-dd HH:mm:ss')); Handicap $buildVersion; Script Extender $seVersion")
+$runnerChecks.Add("NOTE [runner] run $($startedAt.ToString('yyyy-MM-dd HH:mm:ss')) to $($endedAt.ToString('yyyy-MM-dd HH:mm:ss')); Handicap $buildVersion; Script Extender $seVersion; APIShared $apiSharedVersion; UseApiSharedLifecycle $(if ($ApiSharedLifecycle) { 'true' } else { 'false (default)' })")
 
 $driver = if (Test-Path -LiteralPath $result) { Get-Content -LiteralPath $result } else { @('FAIL', 'FAIL the driver wrote no result file') }
 $ok = ($driver[0] -eq 'PASS') -and -not ($runnerChecks | Where-Object { $_.StartsWith('FAIL') })

@@ -151,7 +151,11 @@ namespace CrusaderDEHandicap.Systems
 
         /// <summary>Builds the mission state. Every step is isolated: one failing never skips the next.</summary>
         /// <param name="note">Extra detail for the [Mission] log line only.</param>
-        internal static void Build(string trigger, string note = null)
+        /// <param name="markBuilt">
+        /// False for the optional APIShared build (Systems/ApiSharedLifecycleAdapter.cs): it must not
+        /// stop the OnPostLoad rebuild above, so the Script Extender path behaves as without it.
+        /// </param>
+        internal static void Build(string trigger, string note = null, bool markBuilt = true)
         {
             Plugin.Logger.LogInfo(
                 $"[Mission] Building mission state ({trigger}{(note == null ? "" : "; " + note)}); handicap systems {(MultiplayerGuard.WritesAllowed ? "active" : "inactive (multiplayer or undecided)")}.");
@@ -159,7 +163,7 @@ namespace CrusaderDEHandicap.Systems
             Step("config refresh", ConfigRefreshSystem.Refresh);
             Step("cost scaling", () => ProductionCostSystem.BuildMissionState(trigger));
             Step("upkeep", () => ArmyUpkeepSystem.BuildMissionState(trigger));
-            _built = true;
+            if (markBuilt) _built = true;
         }
 
         private static void Step(string name, Action action)

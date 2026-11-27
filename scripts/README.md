@@ -21,6 +21,7 @@ Ground rules for every script here:
 msbuild tests\CrusaderDEHandicap.SelfTest\CrusaderDEHandicap.SelfTest.csproj -restore /p:Configuration=Release
 .\scripts\test_headless.ps1 -Session "<your session name>"
 .\scripts\test_headless.ps1 -Build "<folder of another build>" -LogBackupDir "<folder>"
+.\scripts\test_headless.ps1 -Session "<your session name>" -ApiSharedLifecycle   # 1.3.10+: UseApiSharedLifecycle = true for the run
 ```
 
 - Refuses while the game is running, without Steam, with the BepInEx console on, with the Crusader DE Tweaker installed, or while another session holds the install lock (`shcde-byzantine-mod\tools\game_install\install_lock.py`; every game-folder change is recorded in its journal).

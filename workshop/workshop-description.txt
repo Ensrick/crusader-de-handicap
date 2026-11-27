@@ -1,4 +1,4 @@
-Version 1.3.8 - requires Script Extender 2.8.0 or newer
+Version 1.3.9 - requires Script Extender 2.8.0 or newer
 
 Make your own economy harder: every extra farm, workshop or hovel can cost more than the last, and your soldiers can draw a monthly wage in gold. For single-player games. Nothing changes until you set a value.
 
@@ -20,7 +20,7 @@ For a bug report, have these ready: [b]BepInEx\LogOutput.log[/b] from a session 
 [list]
 [*]Needs [url=https://www.nexusmods.com/strongholdcrusaderdefinitiveedition/mods/36]BepInEx 5 Bootstrapper[/url] and [url=https://www.nexusmods.com/strongholdcrusaderdefinitiveedition/mods/35]Script Extender[/url] [b]2.8.0 or newer[/b].
 [*]Subscribe, then launch the game once and go to the main menu. This creates the config files in [b]<game folder>\BepInEx\config\CrusaderDEHandicap\[/b].
-[*]Check it worked: BepInEx\LogOutput.log contains "Loading [Crusader DE Handicap 1.3.8]", and when a single-player mission starts, "handicap systems active".
+[*]Check it worked: BepInEx\LogOutput.log contains "Loading [Crusader DE Handicap 1.3.9]", and when a single-player mission starts, "handicap systems active".
 [/list]
 
 [h2]2. Your first change: a monthly wage for Spearmen[/h2]

@@ -1,3 +1,9 @@
+1.3.9 - Upkeep data after a save load that does not finish (2026-11-26):
+
+       - **Fix: a save load that the Script Extender does not finish can no longer hand its army upkeep data to the next save you load.** The mod reads a save's upkeep data while the save loads, and ends that load when the Script Extender reports the loading as done (its OnLoadSave Post event). If that report never came, the mod ended the load by itself (after 60 game ticks, or when the game's post-loading of the save finished), but up to 1.3.8 the next save you loaded, without a new map started in between, could ignore its own upkeep data and keep the earlier save's: your units then got the earlier save's registration months (so a grace period or billing month could be off), a save without upkeep data took them over as well, and if the earlier save's data was from a newer version, the mod stopped updating the upkeep data in your saves for that mission. Now a load that ends without the report counts as ended, like a finished one: its data stays for its own mission, and the next save load uses only its own data.
+       - Not seen in a game: found in a code review. Loads that finish normally (every save load in the in-game self-tests so far) work as before, and the save format is unchanged.
+       - Unit tests for loads that end without the report: ended after the 60 ticks or explicitly, with readable and newer-format data, followed by a save with and without upkeep data, and a report that arrives after the 60 ticks.
+
 Steam Workshop release and open source, no plugin change (2026-10-14):
 
        - **On the Steam Workshop:** [[SE] Handicap](https://steamcommunity.com/sharedfiles/filedetails/?id=3819758251), item 3819758251, created with 1.3.8 (Public; `workshop_log.txt` "Uploaded new content" and the Web API size and title checked). It is the `-WorkshopId` default of `scripts/workshop.ps1` from now on. Nexus mod 102 has 1.3.8 as well.

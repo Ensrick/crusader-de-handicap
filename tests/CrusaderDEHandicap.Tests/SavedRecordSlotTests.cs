@@ -230,6 +230,38 @@ namespace CrusaderDEHandicap.Tests
             Assert.True(slot.OnGameTick());
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void PostAfterTheTimeout_KeepsTheSavesRecord_AndTheNextLoadStillStartsClean(bool foreign)
+        {
+            // If OnLoadSave Post ever came after the tick limit had closed the window, SE's Post-phase
+            // delivery (same bytes, before our handler) must leave this save's record in place.
+            var slot = new SavedRecordSlot();
+            if (foreign) Assert.True(slot.DeliverForeign());
+            else Assert.True(slot.Deliver(new UpkeepRecord()));
+            slot.BeginLoad();
+            for (int i = 0; i < SavedRecordSlot.MaxTicksWithoutEndLoad; i++)
+                Assert.False(slot.OnGameTick());
+            Assert.True(slot.OnGameTick());
+
+            var again = new UpkeepRecord();
+            Assert.True(slot.AcceptsDelivery());
+            if (foreign) Assert.True(slot.DeliverForeign());
+            else Assert.True(slot.Deliver(again));
+            slot.EndLoad();
+            Assert.False(slot.InLoadWindow);
+            Assert.Equal(foreign, slot.KeepsForeignRecord);
+            if (foreign) Assert.Null(slot.Record);
+            else { Assert.Same(again, slot.Record); Assert.Same(again, slot.Unapplied); }
+
+            slot.BeginLoad();                    // next load, a save without a record
+            Assert.Null(slot.Record);
+            Assert.False(slot.KeepsForeignRecord);
+            slot.EndLoad();
+            Assert.True(slot.OnGameTick());
+        }
+
         [Fact]
         public void Unapplied_IsTheRecordUntilApplied()
         {

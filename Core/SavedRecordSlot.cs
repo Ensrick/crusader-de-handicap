@@ -6,7 +6,9 @@
 //   save has a record; the mission state is built afterwards. This class keeps a record from leaking
 //   into another mission:
 //   - A record counts only for the save load that delivered it: BeginLoad and EndLoad drop a record
-//     delivered during an earlier load (a save without a record delivers nothing).
+//     delivered during an earlier load (a save without a record delivers nothing). A load window
+//     that closes without our Post handler ends that load too (since 1.3.9): its record stays for
+//     the mission, and the next load accepts or drops records as after a normal load.
 //   - The load window lasts from our OnLoadSave Pre handler until the load is over: the first game
 //     tick after our OnLoadSave Post handler, an explicit EndWindow (SE OnPostLoad of the save, or a
 //     map file being loaded), or MaxTicksWithoutEndLoad ticks if OnLoadSave Post never comes. Map

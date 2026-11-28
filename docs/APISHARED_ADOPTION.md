@@ -1,7 +1,9 @@
 # APIShared adoption: mission lifecycle and mode gate (design note)
 
 Status: **added to the SE path in 1.3.10, switched off by default** (`UseApiSharedLifecycle` in
-`CrusaderDEHandicap_Settings.cfg`, section `[APIShared]`). Not verified in game yet. Handicap keeps
+`CrusaderDEHandicap_Settings.cfg`, section `[APIShared]`). Windowless self-tests passed with the switch on
+(selftest-20261128-092550) and off (selftest-20261128-092708) on SE 2.14.6 and APIShared 0.73.4;
+not yet tested on two PCs. Handicap keeps
 its Script Extender (SE) path as the one that always runs. APIShared reference: `SHCDE-APIShared/APIShared` branch `develop` at
 `162bf08` (package 0.73.4); the same public surface exists at 0.9.2.
 
@@ -103,9 +105,9 @@ Neither one passes as a replacement, which is why 1.3.10 only adds to the SE pat
 
 ## Open
 
-- Whether APIShared's Start comes before or after SE OnStartMap Post / OnLoadSave Post. The
-  self-test's `APIShared start builds:` note shows it: "handicap systems active" means it came
-  after the SE decision, and "inactive (multiplayer or undecided)" means it came before (harmless,
-  but then the build does nothing).
+- Answered for the self-test's routes (run selftest-20261128-092550, APIShared 0.73.4): APIShared's
+  Start came right after the SE build each time: a new skirmish after OnStartMap Post, the loaded save
+  after OnLoadSave Post, and the second mission likewise. All three builds logged "handicap systems
+  active". Campaign and trail starts and multiplayer are not covered by that run.
 - The old path stays the only required path for at least two releases after 1.3.10 (plan rule);
   only then could the switch default change, and only after in-game and two-PC evidence.

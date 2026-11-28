@@ -344,10 +344,16 @@ namespace CrusaderDEHandicap.SelfTest
             if (_costStep == 6)
             {
                 int id = _hovels[3];
+                var placed = _hovelTiles[3];
                 bool gone = true;
                 unsafe
                 {
-                    if (b.TryGetBuildingById(id, out GameBuilding* bp) && bp->r_AliveState == AliveState.IsAlive && bp->r_BuildingType == _scaled) gone = false;
+                    // Same slot AND still player 1's building on the same tiles: the game reuses a freed slot at
+                    // once, and the AI can place its own Hovel there (run selftest-20261128-092550: the demolish
+                    // happened, the Handicap logged the removal and the new price, then player 2's Hovel took
+                    // slot 25 and this check took it for ours).
+                    if (b.TryGetBuildingById(id, out GameBuilding* bp) && bp->r_AliveState == AliveState.IsAlive && bp->r_BuildingType == _scaled &&
+                        bp->r_PlayerIdOwner == 1 && bp->r_TilePositionXBegin == placed.Key && bp->r_TilePositionYBegin == placed.Value) gone = false;
                 }
                 int waited = _simTicks - _costWaitTick;
                 if (!gone && waited < 150) return false;

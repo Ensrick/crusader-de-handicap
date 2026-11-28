@@ -2,8 +2,8 @@
 
 Status: **added to the SE path in 1.3.10, switched off by default** (`UseApiSharedLifecycle` in
 `CrusaderDEHandicap_Settings.cfg`, section `[APIShared]`). Windowless self-tests passed with the switch on
-(selftest-20261128-092550) and off (selftest-20261128-092708) on SE 2.14.6 and APIShared 0.73.4;
-not yet tested on two PCs. Handicap keeps
+(selftest-20261128-092550, and selftest-20261128-093316 after the self-test's demolish-check fix, no SKIP)
+and off (selftest-20261128-092708) on SE 2.14.6 and APIShared 0.73.4; not yet tested on two PCs. Handicap keeps
 its Script Extender (SE) path as the one that always runs. APIShared reference: `SHCDE-APIShared/APIShared` branch `develop` at
 `162bf08` (package 0.73.4); the same public surface exists at 0.9.2.
 

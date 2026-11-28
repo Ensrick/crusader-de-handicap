@@ -158,7 +158,7 @@ namespace CrusaderDEHandicap.Tests
         [InlineData("Start", "EditorCreated", true, null, 0, 0)]
         [InlineData("Start", "EditorLoaded", true, null, 0, 0)]
         [InlineData("Start", "NewGame", true, null, 0, 0)]            // IsEditor wins
-        [InlineData("Start", "LoadedSave", false, null, 1, 3)]
+        [InlineData("Start", "LoadedSave", false, null, 1, 5)]
         [InlineData("Start", null, false, null, 1, 4)]
         [InlineData("Start", "Unknown", false, null, 0, 0)]
         [InlineData("End", "LoadedSave", false, "Failed", 0, 2)]

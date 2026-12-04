@@ -1,8 +1,9 @@
 // tests/CrusaderDEHandicap.SelfTest/SelfTestPlugin.cs
 //
 // PURPOSE: Entry point of the TEST-ONLY plugin that drives the windowless in-game self-test of
-//          Crusader DE Handicap (HeadlessSelfTest*.cs). Never shipped: scripts/test_headless.ps1
-//          installs it for one run and moves it to BepInEx\plugins_archive afterwards.
+//          Crusader DE Handicap (HeadlessSelfTest*.cs). Never shipped: the shcde-byzantine-mod self-test
+//          runner (scenario H1, started by scripts/test_headless.ps1) installs it for one run and moves it to
+//          BepInEx\plugins_archive afterwards.
 //
 // ACTIVATION: only when the game was started with "-batchmode ... -hc-selftest <result file>".
 //   Any other launch: Awake returns at once and nothing is hooked. Started with the flag but not

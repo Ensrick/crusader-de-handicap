@@ -9,7 +9,7 @@
 //   the game's unit list (alive units of player 1 by type) with the runner's rates below and, for the
 //   troops that join during the mission, the month in which the test saw each one become a soldier.
 //
-// RATES (written by scripts/test_headless.ps1 into CrusaderDEHandicap_Upkeep.toml; keep in sync):
+// RATES (written by the self-test runner, scenario H1, into CrusaderDEHandicap_Upkeep.toml; keep in sync):
 //   Archer 2, Spearman 3 (the Normal start army), no grace period;
 //   Swordsman 17 (created on the map: OnUnitCreate), Arab bow 11 (mercenary post: OnUnitTransition
 //   MercenaryOutpost), Maceman 13 (barracks: OnUnitTransition EuropeanBarracks), each with

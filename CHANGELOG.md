@@ -1,3 +1,8 @@
+Self-test through the shared runner, no plugin change (2026-12-04):
+
+       - **`scripts/test_headless.ps1` no longer starts the game.** It hands the windowless self-test to the shcde-byzantine-mod self-test runner (scenario H1), which adds the WORK_LOG claim, the runner lock, memory admission with a job memory cap, and the restore of the game's user folder and Documents\SHCDE to what this script did. The driver plugin is unchanged. The runner tests the installed Handicap; `-Build` is retired. `scripts/HiddenDesktopProcess.cs` is removed (no script here launches the game any more).
+       - First run through the runner: Handicap 1.3.9 on the live game, OVERALL PASS (34 PASS, 0 FAIL, 1 SKIP: the APIShared adapter that 1.3.9 does not have), #9 PASS.
+
 1.3.10 - Optional: APIShared's mission lifecycle (2026-11-27):
 
        - **New, off by default: `UseApiSharedLifecycle`** under `[APIShared]` in `CrusaderDEHandicap_Settings.cfg` (added with the value `false` at the next game start). Set it to `true`, with APIShared 0.9.2 or later installed, and the mod also builds its mission state (cost scaling, upkeep registrations, config comments) when APIShared reports that a new game or a loaded save has started, and takes APIShared's "real multiplayer" verdict as one more reason to stay inactive in a mission. A save load that APIShared reports as failed closes the mod's upkeep load window at once instead of after 60 game ticks.

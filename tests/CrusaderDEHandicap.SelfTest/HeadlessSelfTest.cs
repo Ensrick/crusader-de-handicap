@@ -1,9 +1,10 @@
 // tests/CrusaderDEHandicap.SelfTest/HeadlessSelfTest.cs
 //
 // PURPOSE: Windowless in-game self-test of Crusader DE Handicap (GitLab #4-#11), driven by
-//          scripts/test_headless.ps1 ("-batchmode ... -hc-selftest <result>"). The runner writes the
-//          test config values (constants in HeadlessSelfTest.Upkeep.cs / .Costs.cs, keep in sync)
-//          and puts the user's files back afterwards.
+//          scripts/test_headless.ps1 ("-batchmode ... -hc-selftest <result>"), which hands the run to the
+//          shcde-byzantine-mod self-test runner (scenario H1). The runner writes the test config values
+//          (its tools/selftest/h1_handicap; constants in HeadlessSelfTest.Upkeep.cs / .Costs.cs, keep in
+//          sync) and puts the user's files back afterwards.
 //
 // WHAT IT DOES (one launch, one real custom skirmish, then a save/load and a second mission):
 //   1. Main menu -> a disposable editor map -> a real custom skirmish started through the game's own

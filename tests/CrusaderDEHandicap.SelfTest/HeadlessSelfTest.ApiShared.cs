@@ -2,7 +2,7 @@
 //
 // PURPOSE: Checks of the optional APIShared mission lifecycle adapter (Handicap 1.3.10+,
 //   Systems/ApiSharedLifecycleAdapter.cs), run once at the end of a complete self-test.
-//   scripts/test_headless.ps1 -ApiSharedLifecycle writes UseApiSharedLifecycle = true for the run;
+//   scripts/test_headless.ps1 -ApiSharedLifecycle (the runner's -HandicapApiSharedLifecycle) writes UseApiSharedLifecycle = true for the run;
 //   without it the switch is off (the default every user has).
 //   - Switch off: the adapter says so and no build came from APIShared.
 //   - Switch on, APIShared not loaded: the adapter says so and no build came from APIShared.

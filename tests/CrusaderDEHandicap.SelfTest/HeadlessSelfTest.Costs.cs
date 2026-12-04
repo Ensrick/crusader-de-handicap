@@ -36,7 +36,7 @@ namespace CrusaderDEHandicap.SelfTest
 {
     internal sealed partial class HeadlessSelfTest
     {
-        // Written by scripts/test_headless.ps1 into CrusaderDEHandicap_ProductionCosts.toml.
+        // Written by the self-test runner (scenario H1; tools/selftest/h1_handicap) into CrusaderDEHandicap_ProductionCosts.toml.
         internal const double HovelExponent = 1.0;
         internal const int OtherModGold = 7;   // added to the Bakery's gold cost during the mission
         private const int Materials = 5;       // wood, stone, iron, pitch, gold

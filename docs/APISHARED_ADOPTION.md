@@ -96,7 +96,7 @@ Neither one passes as a replacement, which is why 1.3.10 only adds to the SE pat
 - Offline: `dotnet test tests\CrusaderDEHandicap.Tests` (the `ApiSharedLifecycleTests` bind
   `Core/ApiSharedLifecycle.cs` to stand-in types with APIShared's names and shapes).
 - In game, windowless, with the switch on:
-  `.\scripts\build.ps1; msbuild tests\CrusaderDEHandicap.SelfTest\CrusaderDEHandicap.SelfTest.csproj -restore /p:Configuration=Release; .\scripts\test_headless.ps1 -WorkLogClaim "<claim>" -ApiSharedLifecycle` (since 2026-12-04 run by the shcde-byzantine-mod self-test runner, scenario H1).
+  `.\scripts\build.ps1; msbuild tests\CrusaderDEHandicap.SelfTest\CrusaderDEHandicap.SelfTest.csproj -restore /p:Configuration=Release; .\scripts\test_headless.ps1 -WorkLogClaim "<claim>" -Build bin\Release -ApiSharedLifecycle` (since 2026-12-04 run by the shcde-byzantine-mod self-test runner, scenario H1; `-Build` installs the not-installed build for the run by receipt and rolls it back afterwards).
   Every check of the normal run must still pass. In addition: the adapter registered, and each
   APIShared start of the run (the skirmish, the loaded save, the second mission) built the mission
   state once, with no APIShared warning and no multiplayer verdict. Without `-ApiSharedLifecycle`, the

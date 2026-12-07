@@ -1,10 +1,35 @@
 # APIShared adoption: mission lifecycle and mode gate (design note)
 
-Status: **design only, nothing implemented** (checked 2026-11-26 for Handicap 1.3.9). Handicap keeps
-its Script Extender (SE) path. APIShared reference: `SHCDE-APIShared/APIShared` branch `develop` at
-`162bf08` (package 0.73.4). The game install this was checked against runs APIShared 0.9.2.
+Status: **added to the SE path in 1.3.10, switched off by default** (`UseApiSharedLifecycle` in
+`CrusaderDEHandicap_Settings.cfg`, section `[APIShared]`). Windowless self-tests passed with the switch on
+(selftest-20261128-092550, and selftest-20261128-093316 after the self-test's demolish-check fix, no SKIP)
+and off (selftest-20261128-092708) on SE 2.14.6 and APIShared 0.73.4; not yet tested on two PCs. Handicap keeps
+its Script Extender (SE) path as the one that always runs. APIShared reference: `SHCDE-APIShared/APIShared` branch `develop` at
+`162bf08` (package 0.73.4); the same public surface exists at 0.9.2.
 
-## Why not now
+## What 1.3.10 does (switch on)
+
+Code: `Systems/ApiSharedLifecycleAdapter.cs` (wiring, logging), `Core/ApiSharedLifecycle.cs`
+(reflection binding and the rules, unit-tested).
+
+| APIShared notification | Handicap action |
+|---|---|
+| Start, `StartKind` NewGame or LoadedSave, not editor | `MissionLifecycle.Build("APIShared start", ...)`. It is idempotent like every build, and it uses `markBuilt: false`, so it never stops the SE path's OnPostLoad rebuild |
+| Start with `Context.Mode.IsRealMultiplayer == true` | `MultiplayerGuard.ObserveExternalMultiplayer`: can only make the mission multiplayer (inactive). If it was single-player, the costs the mod wrote are put back |
+| End of a LoadedSave with `EndReason` Failed or Exception | `ArmyUpkeepSystem.EndSaveLoadWindow` (instead of waiting for the 60-tick limit) |
+| Anything else (editor, initialization checkpoints, other ends) | nothing (logged only with `DebugLogging`) |
+
+- **Soft dependency.** `[BepInDependency("APIShared_Serp", SoftDependency)]` sets the load order
+  only. There is no compile-time reference: the adapter finds the loaded assembly through BepInEx's
+  plugin list and reaches every type from `APIShared.ApiShared` (`ForMod`, `TryGetMissionLifecycle`,
+  `TryRegisterObserver`). Enum values are read by name. With the switch off it only logs that it is off.
+- **Unity thread.** APIShared accepts registrations only on the Unity thread. The adapter registers
+  inside `Plugin.Awake`'s LibraryLoaded handler when that runs on the Unity thread. Otherwise it posts
+  the registration to the Unity synchronization context captured in Awake.
+- **Logs.** At game start, `[APIShared] Lifecycle adapter off|on: ...` or the reason it cannot be
+  used. One `[APIShared] Mission start (session N, <kind>; real multiplayer <x>): ...` line per start.
+
+## Why not a replacement
 
 The task was to move two things onto APIShared, but only if the change is a soft dependency, keeps
 behavior identical and can be fully tested offline:
@@ -13,7 +38,7 @@ behavior identical and can be fully tested offline:
    OnLoadSave and OnPostLoad.
 2. **Mode gate.** Use `GameplayModeGate` instead of `MultiplayerGuard` / `Core/MissionGate.cs`.
 
-Neither one passes:
+Neither one passes as a replacement, which is why 1.3.10 only adds to the SE path:
 
 - **The behavior is not identical.** `GameplayModModePolicy.IsAllowed` fails closed on an unknown
   mode and on a conflicting customize origin (`src/GameModes/GameplayModModePolicy.cs:74`, `:82`).
@@ -63,16 +88,26 @@ Neither one passes:
   `GameplayModeGate.Update`, `UnitSettledEvents`, `VersionedSaveData`) exists with the same
   signatures at 0.9.2 and 0.73.4. Mode capture changed a lot between them: `GameModeSnapshot` got
   its own file and new fields in 0.38.0. Acceptance tests should therefore run on 0.73.4 or later.
-  That waits until 0.73.4 is installed, which is pending its voice-routing fix.
-- `HumanConstructionCosts` needs 0.55.0 or later, so it cannot run on the installed 0.9.2.
+  0.73.4 has been installed in the test game since 2026-11-27.
+- `HumanConstructionCosts` needs 0.55.0 or later.
 
-## Order when the author wants it
+## Testing
 
-1. Install a current APIShared (0.73.4 or later) in the test game. Both PCs need the same version.
-2. Write the adapter as described in "Compatibility and saves". On Start (not editor), call
-   `MissionLifecycle.Build("apishared start")` as an extra idempotent build. On End with
-   `Failed`/`Exception` during a save load, call `ArmyUpkeepSystem.EndSaveLoadWindow`. Add
-   `snapshot.IsRealMultiplayer` as a fourth source in `MissionGate.DecideMultiplayer`. Put it
-   behind a config switch, default off for two releases, with one log line per mission.
-3. Put the notification-to-action mapping in `Core/` with unit tests. Run the in-game self-test
-   with and without APIShared, then `docs/TEST_CARD_1.3.x.md` with APIShared on both PCs.
+- Offline: `dotnet test tests\CrusaderDEHandicap.Tests` (the `ApiSharedLifecycleTests` bind
+  `Core/ApiSharedLifecycle.cs` to stand-in types with APIShared's names and shapes).
+- In game, windowless, with the switch on:
+  `.\scripts\build.ps1; msbuild tests\CrusaderDEHandicap.SelfTest\CrusaderDEHandicap.SelfTest.csproj -restore /p:Configuration=Release; .\scripts\test_headless.ps1 -WorkLogClaim "<claim>" -Build bin\Release -ApiSharedLifecycle` (since 2026-12-04 run by the shcde-byzantine-mod self-test runner, scenario H1; `-Build` installs the not-installed build for the run by receipt and rolls it back afterwards).
+  Every check of the normal run must still pass. In addition: the adapter registered, and each
+  APIShared start of the run (the skirmish, the loaded save, the second mission) built the mission
+  state once, with no APIShared warning and no multiplayer verdict. Without `-ApiSharedLifecycle`, the
+  same run checks that nothing came from APIShared.
+- Two PCs: `docs/TEST_CARD_1.3.x.md` with the switch on and the same APIShared version on both.
+
+## Open
+
+- Answered for the self-test's routes (run selftest-20261128-092550, APIShared 0.73.4): APIShared's
+  Start came right after the SE build each time: a new skirmish after OnStartMap Post, the loaded save
+  after OnLoadSave Post, and the second mission likewise. All three builds logged "handicap systems
+  active". Campaign and trail starts and multiplayer are not covered by that run.
+- The old path stays the only required path for at least two releases after 1.3.10 (plan rule);
+  only then could the switch default change, and only after in-game and two-PC evidence.

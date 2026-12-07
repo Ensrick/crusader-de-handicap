@@ -5,7 +5,7 @@
 //
 // Config folder: {GameDir}\BepInEx\config\CrusaderDEHandicap\
 // Files:
-//   CrusaderDEHandicap_Settings.cfg        - BepInEx (master switches, group exponents, debug)
+//   CrusaderDEHandicap_Settings.cfg        - BepInEx (master switches, group exponents, debug, APIShared)
 //
 // WHEN SETTINGS APPLY (FWP-F-09): BepInEx reads the .cfg once, at game start. It does not watch the
 //   file (BepInEx.dll 5.4.23.5, the installed core, references no FileSystemWatcher), and this mod
@@ -34,6 +34,7 @@ namespace CrusaderDEHandicap.Config
         private static ConfigEntry<bool> _upkeepEnabled;
         private static ConfigEntry<bool> _upkeepMessage;
         private static ConfigEntry<bool> _debugLogging;
+        private static ConfigEntry<bool> _useApiSharedLifecycle;
 
         /// <summary>Whether army upkeep billing is active (BepInEx config; see WHEN SETTINGS APPLY).</summary>
         internal static bool UpkeepEnabled => _upkeepEnabled.Value;
@@ -46,6 +47,12 @@ namespace CrusaderDEHandicap.Config
         /// BepInEx config; see WHEN SETTINGS APPLY.
         /// </summary>
         internal static bool DebugLogging => _debugLogging.Value;
+
+        /// <summary>
+        /// Optional APIShared mission lifecycle (since 1.3.10, Systems/ApiSharedLifecycleAdapter.cs).
+        /// Used once, at game start, when the adapter registers.
+        /// </summary>
+        internal static bool UseApiSharedLifecycle => _useApiSharedLifecycle.Value;
 
         /// <summary>
         /// Initializes all config files. Called once from Plugin.OnLibraryLoaded().
@@ -72,6 +79,11 @@ namespace CrusaderDEHandicap.Config
                 "When true, each upkeep bill is shown as a line in the game's message area at the top of the screen\n" +
                 "(for example: Army upkeep: 34 gold for 12 units). Bills are always written to BepInEx/LogOutput.log.");
 
+            _useApiSharedLifecycle = cfg.Bind("APIShared", "UseApiSharedLifecycle", false,
+                "Experimental, default false. When true and APIShared (0.9.2 or later) is installed, the mod also builds its\n" +
+                "mission state when APIShared reports a mission start, and APIShared's multiplayer detection can switch the mod\n" +
+                "off for a mission. The Script Extender events build the mission state as before either way. Read at game start.");
+
             ProductionCostConfig.Initialize(cfg, productionToml);
             UpkeepConfig.Initialize(upkeepToml);
 
@@ -79,6 +91,7 @@ namespace CrusaderDEHandicap.Config
             Plugin.Logger.LogInfo($"[HandicapConfig] DebugLogging:          {(DebugLogging ? "ON" : "off")}");
             Plugin.Logger.LogInfo($"[HandicapConfig] ArmyUpkeep:           {(UpkeepEnabled ? "ENABLED" : "DISABLED")}");
             Plugin.Logger.LogInfo($"[HandicapConfig] ProductionCostScaling: {(ProductionCostConfig.Enabled ? "ENABLED" : "DISABLED")}");
+            Plugin.Logger.LogInfo($"[HandicapConfig] UseApiSharedLifecycle: {(UseApiSharedLifecycle ? "ON" : "off")}");
             Plugin.Logger.LogInfo($"[HandicapConfig] Config file: {cfgPath}");
         }
     }

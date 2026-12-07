@@ -8,7 +8,9 @@
 //
 // AI AGENT NOTES:
 // - Plugin GUID "CrusaderDEHandicap" MUST match folder name in BepInEx/plugins/
-// - Hard dependency on SHCDE-SE, soft dependency on CrusaderDETweaker (load order only)
+// - Hard dependency on SHCDE-SE; soft dependencies (load order only) on CrusaderDETweaker and on
+//   APIShared ("APIShared_Serp"). APIShared is used only with UseApiSharedLifecycle on, by
+//   reflection, never referenced at compile time (Systems/ApiSharedLifecycleAdapter.cs)
 // - All API access goes through static properties on this class
 // - Systems subscribe to SE events inside their own Initialize() calls; the mission state itself
 //   (cost scaling, upkeep registrations, config comments) is built by Systems/MissionLifecycle.cs
@@ -33,12 +35,13 @@ namespace CrusaderDEHandicap
     {
         internal const string Guid    = "CrusaderDEHandicap";
         internal const string Name    = "Crusader DE Handicap";
-        internal const string Version = "1.3.9"; // must match info.json "Version"
+        internal const string Version = "1.3.10"; // must match info.json "Version"
     }
 
     [BepInPlugin(PluginInfo.Guid, PluginInfo.Name, PluginInfo.Version)]
     [BepInDependency(SHCDESE.BepInEx.Bootstrap.Plugin.PLUGIN_GUID, "2.8.0")] // SE 2.0 is ABI-breaking; built against 2.8.0
     [BepInDependency("CrusaderDETweaker", BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency(ApiSharedLifecycleAdapter.ApiSharedGuid, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
         internal static Plugin Instance { get; private set; }
@@ -56,6 +59,7 @@ namespace CrusaderDEHandicap
             Instance = this;
             Logger = base.Logger;
             Logger.LogInfo("CrusaderDEHandicap loading...");
+            ApiSharedLifecycleAdapter.CaptureUnityThread();   // Awake runs on the Unity thread
 
             SHCDESE.API.LowLevel.CrusaderLibrary.Instance.LibraryLoaded += _ => OnLibraryLoaded();
         }
@@ -89,6 +93,10 @@ namespace CrusaderDEHandicap
                 // calls every step itself, in order: decision, upkeep bookkeeping, RestoreLeftovers,
                 // config refresh (true base costs), then the cost and upkeep builds.
                 MissionLifecycle.Initialize();
+                // Optional, default off (UseApiSharedLifecycle): APIShared mission starts add a build.
+                // After everything above, so the Script Extender path is complete without it.
+                try { ApiSharedLifecycleAdapter.Initialize(); }
+                catch (Exception ex) { Logger.LogError($"[APIShared] Lifecycle adapter failed to start: {ex.GetType().Name}: {ex.Message}"); }
 
                 _isInitialized = true;
                 Logger.LogInfo("CrusaderDEHandicap initialized successfully.");

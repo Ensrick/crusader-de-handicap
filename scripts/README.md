@@ -5,30 +5,53 @@ Development and release automation scripts.
 Ground rules for every script here:
 
 - Builds write to `bin\<Configuration>\` inside the repository, never into the game folder.
-- No script starts, stops or kills a process, except `test_headless.ps1`, which starts the game windowless and stops only the process tree it started.
-- No script deletes or overwrites the game's config files (`BepInEx\config\CrusaderDEHandicap\`), except `test_headless.ps1`, which writes test values for one run and puts every file back byte for byte afterwards.
-- `install.ps1` (only with `-Install`) and `test_headless.ps1` (for one run, under the game install lock) are the only scripts that write into the game folder.
+- No script starts, stops or kills a process. `test_headless.ps1` hands the windowless self-test to the shcde-byzantine-mod self-test runner, which alone starts the game (since 2026-12-04).
+- No script here deletes or overwrites the game's config files (`BepInEx\config\CrusaderDEHandicap\`); during a self-test the runner writes the test values for one run and puts every file back byte for byte.
+- `install.ps1` (only with `-Install`) and `test_headless.ps1 -Build` (for one run, through the runner repository's ABI installer, rolled back by receipt afterwards) are the only scripts here that write into the game folder.
 
 ---
 
 ## In-game self-test
 
 ### `test_headless.ps1`
-**Windowless in-game test of a build, one whole cycle under the shared game install lock.**
+**Windowless in-game test of the installed Handicap, or of a build installed for the run, through the shcde-byzantine-mod self-test runner (scenario H1).**
 
 ```powershell
 .\scripts\build.ps1
 msbuild tests\CrusaderDEHandicap.SelfTest\CrusaderDEHandicap.SelfTest.csproj -restore /p:Configuration=Release
-.\scripts\test_headless.ps1 -Session "<your session name>"
-.\scripts\test_headless.ps1 -Build "<folder of another build>" -LogBackupDir "<folder>"
+.\scripts\test_headless.ps1 -WorkLogClaim "<your WORK_LOG.md claim line>"                        # the installed Handicap
+.\scripts\test_headless.ps1 -WorkLogClaim "<claim>" -Build bin\Release                           # this build, installed for the run, then rolled back
+.\scripts\test_headless.ps1 -WorkLogClaim "<claim>" -Build bin\Release -ApiSharedLifecycle       # 1.3.10+: UseApiSharedLifecycle = true for the run
+.\scripts\test_headless.ps1 -WorkLogClaim "<claim>" -Build bin\Release -DryRun                   # installer and runner preflight and plans only
 ```
 
-- Refuses while the game is running, without Steam, with the BepInEx console on, with the Crusader DE Tweaker installed, or while another session holds the install lock (`shcde-byzantine-mod\tools\game_install\install_lock.py`; every game-folder change is recorded in its journal).
-- Moves the installed Handicap folder to `BepInEx\plugins_archive\CrusaderDEHandicap.live-<stamp>`, installs the build and the test-only driver plugin `tests\CrusaderDEHandicap.SelfTest` (never shipped), writes the test config values, and starts the game with `-batchmode -hc-selftest` on a private desktop inside a kill-on-close job (`HiddenDesktopProcess.cs`): no window of the game or of a child process can appear on your screen, and the runner also stops the run if one ever shows up there.
-- Afterwards, always: the test plugin folders go to `BepInEx\plugins_archive\*.bak.<stamp>`, your Handicap folder comes back, every config file is put back byte for byte, and the hashes are compared with the ones taken before.
-- Run it in the foreground (one run takes 2 to 12 minutes). A Tweaker self-test started from a background session once showed a game window for about 25 s (2026-10-11); this runner's private desktop keeps windows off your screen either way, and it also stops the run if the game's main window ever shows up on your desktop.
-- What the driver checks (one real custom skirmish, a save and load into the run folder, a second mission) is listed at the top of `tests\CrusaderDEHandicap.SelfTest\HeadlessSelfTest.cs`.
-- Evidence: `logs\selftest-<stamp>\` (git-ignored): `overall.txt` (first line `OVERALL PASS` or `OVERALL FAIL`), `result.txt`, `LogOutput.log`, `unity.log`, the configs before and after.
+- Since 2026-12-04 this script does not start the game itself (ISSUES SELFTEST-OWNLAUNCH-01 in shcde-byzantine-mod). It
+  calls `tools\selftest\run_headless.ps1 -Scenario H1` of a shcde-byzantine-mod checkout (not public; a sibling folder of
+  this repository by default, else `-ByzantineRepo <folder>` or the `BYZANTINE_REPO` environment variable) with this
+  repository's driver DLL (`-HandicapDriver`). The runner brings the WORK_LOG claim, the runner lock, memory admission with
+  a job memory cap and kill floors, the private desktop, the restore of the game folder, the game's user folder and
+  Documents\SHCDE, and the Saves and user Maps checks.
+- H1 installs the test-only driver plugin `tests\CrusaderDEHandicap.SelfTest` (never shipped) for one run and archives it
+  afterwards, writes the three test configs (the same bytes this script used to write; the runner keeps them in
+  `tools/selftest/h1_handicap`, in sync with `HeadlessSelfTest.Upkeep.cs` and `.Costs.cs`), checks #9 (the Upkeep file
+  with a syntax error is not rewritten) and puts your files back byte for byte. It refuses with the Crusader DE Tweaker
+  installed. The driver itself still quits the game at its end; the runner holds that quit until it has read the result.
+- `-Build <folder>` tests a build that is not installed. The build's plugin files (`_plugin_files.ps1`) that differ from
+  the installed ones go into a new-files bundle (`bin\h1-install\<stamp>`, git-ignored) and are installed by that
+  checkout's `tools\abi\install_abi_migration.py`: game closed, no self-test run active, install lock, every replaced
+  file kept in `BepInEx\plugins_archive\abi-migration-<stamp>`, AbiCheck over the whole plugin set, install journal and
+  a receipt in its `runtime\abi\receipts`. H1 then runs in the foreground, and the install is rolled back by
+  `tools\abi\rollback_abi_migration.py --receipt <receipt>` whatever the result. If the rollback refuses (for example the
+  game is still running), the script prints that command and exits 1. Identical files are not installed. Not with
+  `-Detach`. A run of H1 took 79 s (2026-12-04).
+- `-ApiSharedLifecycle`, `-TimeoutSeconds` (default: the runner's H1 1200 s) and `-EvidenceRoot` are passed through to
+  the runner. `-Session`, `-LockTool` and `-LogBackupDir` are gone (the runner owns the lock and the logs).
+- What the driver checks (one real custom skirmish, a save and load into the run folder, a second mission) is listed at
+  the top of `tests\CrusaderDEHandicap.SelfTest\HeadlessSelfTest.cs`.
+- Evidence: the runner's run folder `<shcde-byzantine-mod>\_work\selftest\run-<stamp>\` (`overall.txt`, `result.txt`,
+  `hc-result.txt`, `LogOutput.log`, `unity.log`, the configs as written and at the end). First live run through the
+  runner: 2026-12-04, Handicap 1.3.9, OVERALL PASS (34 PASS, 0 FAIL, 1 SKIP: the APIShared adapter that 1.3.9 does not
+  have).
 
 ---
 

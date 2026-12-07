@@ -20,6 +20,8 @@
 
 All settings are in [i]BepInEx/config/CrusaderDEHandicap/[/i] and generate automatically on first launch. A config file with a mistake in it is never overwritten: the mod uses every other entry, keeps the previous value for the broken one, and names the file, line and entry in the BepInEx log.
 
+[b]APIShared (optional, since 1.3.10)[/b]: with [url=https://github.com/SHCDE-APIShared/APIShared]APIShared[/url] 0.9.2 or later installed, setting [i]UseApiSharedLifecycle = true[/i] (section APIShared of the settings file, default false) makes the mod also build its mission state when APIShared reports a mission start. The mod does not need APIShared.
+
 [size=4][b]Requirements[/b][/size]
 
 [list]

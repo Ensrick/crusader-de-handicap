@@ -130,6 +130,7 @@
     <Compile Include="Core\SavedRecordSlot.cs" />
     <Compile Include="Core\UpkeepRecord.cs" />
     <Compile Include="Core\UpkeepRules.cs" />
+    <Compile Include="Core\ApiSharedLifecycle.cs" />
     <Compile Include="Data\ProductionStructures.cs" />
     <Compile Include="Data\UpkeepUnits.cs" />
     <Compile Include="Config\HandicapConfig.cs" />
@@ -142,6 +143,7 @@
     <Compile Include="Systems\UnitProbe.cs" />
     <Compile Include="Systems\MissionLifecycle.cs" />
     <Compile Include="Systems\UpkeepMessage.cs" />
+    <Compile Include="Systems\ApiSharedLifecycleAdapter.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="app.config" />

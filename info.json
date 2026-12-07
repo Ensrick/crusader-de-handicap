@@ -3,7 +3,7 @@
     "Author": "ensrick",
     "Name": "Crusader DE Handicap",
 	"Description": "Single-player difficulty handicaps for Stronghold Crusader Definitive Edition: production buildings that cost more for each one you own, and army upkeep",
-    "Version": "1.3.9",
+    "Version": "1.3.10",
     "SupportedGameVersions": [
         "2.8.0.2",
         "2.8.2"

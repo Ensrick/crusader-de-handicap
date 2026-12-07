@@ -1,9 +1,10 @@
 // tests/CrusaderDEHandicap.SelfTest/HeadlessSelfTest.cs
 //
 // PURPOSE: Windowless in-game self-test of Crusader DE Handicap (GitLab #4-#11), driven by
-//          scripts/test_headless.ps1 ("-batchmode ... -hc-selftest <result>"). The runner writes the
-//          test config values (constants in HeadlessSelfTest.Upkeep.cs / .Costs.cs, keep in sync)
-//          and puts the user's files back afterwards.
+//          scripts/test_headless.ps1 ("-batchmode ... -hc-selftest <result>"), which hands the run to the
+//          shcde-byzantine-mod self-test runner (scenario H1). The runner writes the test config values
+//          (its tools/selftest/h1_handicap; constants in HeadlessSelfTest.Upkeep.cs / .Costs.cs, keep in
+//          sync) and puts the user's files back afterwards.
 //
 // WHAT IT DOES (one launch, one real custom skirmish, then a save/load and a second mission):
 //   1. Main menu -> a disposable editor map -> a real custom skirmish started through the game's own
@@ -27,7 +28,10 @@
 //      load are measured.
 //   6. Mission end (#8, #10): the same skirmish is started again; prices must be back, the price
 //      "another mod" set must be kept, and the new mission must not be billed on its first days.
-//   7. Writes PASS / FAIL (first line) and every check to the result file, then quits the game.
+//   7. APIShared lifecycle adapter (HeadlessSelfTest.ApiShared.cs; 1.3.10+): with the switch on
+//      (test_headless.ps1 -ApiSharedLifecycle) every APIShared start of steps 1-6 built the mission
+//      state once and the checks above still pass; with it off, nothing came from APIShared.
+//   8. Writes PASS / FAIL (first line) and every check to the result file, then quits the game.
 //
 // IMPORTANT FOR AI AGENTS:
 // - Native calls run under EngineInterface.threadLock (the game's own simulation lock), except the
@@ -243,7 +247,7 @@ namespace CrusaderDEHandicap.SelfTest
                         case Stage.WaitLoaded: if (LoadedTick()) Advance(Stage.WaitBill3, 1200); return;
                         case Stage.WaitBill3: if (Bill3Tick()) Advance(Stage.Restart, 240); return;
                         case Stage.WaitRestart: if (RestartStarted()) Advance(Stage.WatchRestart, 300); return;
-                        case Stage.WatchRestart: if (WatchRestartTick()) Finish(); return;
+                        case Stage.WatchRestart: if (WatchRestartTick()) { CheckApiSharedAdapter(); Finish(); } return;
                     }
                 }
             }

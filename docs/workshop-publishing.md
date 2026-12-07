@@ -176,7 +176,7 @@ SHCDESE.WorkshopPackager.exe -s "E:/Mods/MyMod-Workshop" -o "E:/Mods/Releases/my
 
 ## Step 6: Upload to Steam Workshop
 
-Using `shcde-workshop-uploader.exe` (`C:\Users\danjo\source\repos\shcde-workshop-uploader\bin\Release\publish\`), which takes the flags of `pdengine.steamugc.tool.exe`:
+Using `shcde-workshop-uploader.exe` (a sibling checkout of shcde-workshop-uploader, `bin\Release\publish\`), which takes the flags of `pdengine.steamugc.tool.exe`:
 
 > **Do not use `pdengine.steamugc.tool.exe` 1.0.2 with an `[SE]` title.** It prints the item's current and new title through console markup, reads `[SE]` as a colour tag, throws "Could not find color or style 'SE'" and hangs (2026-10-12; nothing reached Steam). Once an item is titled `[SE] ...`, every later update with it hangs the same way.
 

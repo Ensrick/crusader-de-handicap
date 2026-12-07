@@ -65,8 +65,9 @@ param(
     [string]$Preview = "",
     [switch]$Force,
     [string]$SteamAppId  = "3024040",
-    [string]$PackagerExe = "C:\Users\danjo\source\repos\_shcdese_v1.31.0\packager\SHCDESE.WorkshopPackager.exe",
-    [string]$UploaderExe = "C:\Users\danjo\source\repos\shcde-workshop-uploader\bin\Release\publish\shcde-workshop-uploader.exe",
+    # Defaults: sibling checkouts next to this repository (resolved from this script's folder).
+    [string]$PackagerExe = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\_shcdese_v1.31.0\packager\SHCDESE.WorkshopPackager.exe')),
+    [string]$UploaderExe = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\shcde-workshop-uploader\bin\Release\publish\shcde-workshop-uploader.exe')),
     [string]$SteamDir    = "C:\Program Files (x86)\Steam",
     [int]$VerifyTimeoutSec = 300
 )

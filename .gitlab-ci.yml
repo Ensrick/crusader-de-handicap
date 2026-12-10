@@ -1,0 +1,47 @@
+# Unit tests for the game-independent logic in Core/ (tests/CrusaderDEHandicap.Tests).
+# No game, BepInEx or Script Extender files are needed. The in-game self-test
+# (tests/CrusaderDEHandicap.SelfTest) needs the game and is not run here.
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    # A push to a branch with an open merge request runs the merge request pipeline only.
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+    - if: $CI_COMMIT_TAG
+
+unit-tests:
+  # Matches the test project's TargetFramework (net9.0).
+  image: mcr.microsoft.com/dotnet/sdk:9.0
+  variables:
+    DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+    DOTNET_NOLOGO: "1"
+    DOTNET_ADD_GLOBAL_TOOLS_TO_PATH: "false"
+    DOTNET_GENERATE_ASPNET_CERTIFICATE: "false"
+    NUGET_PACKAGES: "$CI_PROJECT_DIR/.nuget/packages"
+  cache:
+    key:
+      files:
+        - tests/CrusaderDEHandicap.Tests/CrusaderDEHandicap.Tests.csproj
+    paths:
+      - .nuget/packages/
+  script:
+    - >
+      dotnet test tests/CrusaderDEHandicap.Tests/CrusaderDEHandicap.Tests.csproj
+      --configuration Release
+      --logger "trx;LogFileName=unit-tests.trx"
+      --logger "console;verbosity=normal"
+      --results-directory TestResults
+  after_script:
+    # Converts the trx report to JUnit for the merge request test widget.
+    # A failure here leaves the job result unchanged; the trx stays as an artifact.
+    - dotnet tool install trx2junit --tool-path .tools
+    - DOTNET_ROLL_FORWARD=Major .tools/trx2junit TestResults/unit-tests.trx
+  artifacts:
+    when: always
+    expire_in: 30 days
+    paths:
+      - TestResults/
+    reports:
+      junit: TestResults/unit-tests.xml

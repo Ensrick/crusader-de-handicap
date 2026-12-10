@@ -123,6 +123,10 @@ Your settings are always preserved. The two `.toml` files are re-written on each
 
 The file stays exactly as you wrote it until you fix it; the fix is picked up at the next map start or save load. Up to 1.3.3 one such mistake made the mod overwrite the whole file with default values.
 
+## Tests
+
+The game-independent unit tests in `tests/CrusaderDEHandicap.Tests` (`dotnet test tests/CrusaderDEHandicap.Tests`) run in GitLab CI on every push and merge request; the in-game self-test in `tests/CrusaderDEHandicap.SelfTest` needs the game and runs only locally.
+
 ## Authors and Acknowledgments
 
 - **Ensrick** — Creator of this mod.
